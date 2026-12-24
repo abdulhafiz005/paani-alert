@@ -1,8 +1,8 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
+import AdminHeader from '@/components/admin-header';
 import LeakMap from '@/components/leak-map';
 import { LEAK_STATUS_META, formatRelativeTime } from '@/lib/paani';
-import { home, logout } from '@/routes';
 import { update as updateStatus } from '@/routes/admin/leaks/status';
 import { show as leaksShow } from '@/routes/leaks';
 import type {
@@ -119,7 +119,6 @@ export default function AdminLeaks({
     recentlyResolved,
     weights,
 }: AdminLeaksProps) {
-    const { auth } = usePage().props;
     const [pendingTicketId, setPendingTicketId] = useState<number | null>(
         null,
     );
@@ -143,29 +142,7 @@ export default function AdminLeaks({
         <div className="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
             <Head title="Leak dashboard" />
 
-            <header className="sticky top-0 z-[1100] border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
-                <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
-                    <div className="min-w-0 leading-tight">
-                        <Link
-                            href={home.url()}
-                            className="text-base font-semibold tracking-tight text-slate-900 dark:text-white"
-                        >
-                            Paani Alert
-                        </Link>
-                        <div className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">
-                            Leak dashboard · {auth.user?.name}
-                        </div>
-                    </div>
-                    <Link
-                        href={logout.url()}
-                        method="post"
-                        as="button"
-                        className="min-h-11 shrink-0 rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                    >
-                        Log out
-                    </Link>
-                </div>
-            </header>
+            <AdminHeader active="leaks" />
 
             <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
                 <div className="space-y-1">

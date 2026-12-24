@@ -4,17 +4,28 @@ namespace Database\Seeders;
 
 use App\Enums\LeakTicketStatus;
 use App\Enums\SupplyStatus;
+use App\Enums\TankerGroupStatus;
 use App\Models\Area;
 use App\Models\LeakReport;
 use App\Models\LeakTicket;
 use App\Models\SupplyReport;
+use App\Models\TankerGroup;
 use App\Support\DeviceHash;
+use App\Support\TankerToken;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
 
 class DemoDataSeeder extends Seeder
 {
+    /**
+     * Fictional full names for demo tanker members; members only ever see the first name.
+     */
+    private const array DEMO_RESIDENT_NAMES = [
+        'Sana Qureshi', 'Bilal Ahmed', 'Ayesha Siddiqui', 'Imran Shaikh', 'Fatima Baloch', 'Kamran Memon',
+        'Hina Rizvi', 'Usman Khan', 'Rabia Jafri', 'Faisal Abbasi', 'Nadia Hussain', 'Tariq Mirza',
+    ];
+
     /**
      * Seed realistic demo supply reports (live 3-hour mix + valid 30-day event history) and leak tickets idempotently.
      */
@@ -32,6 +43,95 @@ class DemoDataSeeder extends Seeder
 
         if (! LeakTicket::query()->where('is_demo', true)->exists()) {
             $this->seedDemoLeaks();
+        }
+
+        if (! TankerGroup::query()->where('is_demo', true)->exists()) {
+            $this->seedDemoTankerGroups($areas);
+        }
+    }
+
+    /**
+     * Seed one demo tanker group per stage. Phone numbers are obviously fake (+92300000xxxx).
+     *
+     * Only token hashes are stored, so the private demo links are printed once here.
+     *
+     * @param  Collection<string, Area>  $areas
+     */
+    private function seedDemoTankerGroups(Collection $areas): void
+    {
+        $now = now()->toImmutable();
+        $demoGroups = [
+            ['area' => 'Clifton', 'status' => TankerGroupStatus::Forming, 'landmark' => 'Demo: Street 4, near the park gate', 'shares_needed' => 5, 'price' => 7500, 'members' => [2, 1], 'hours_ago' => 3],
+            ['area' => 'Gulshan-e-Iqbal', 'status' => TankerGroupStatus::Full, 'landmark' => 'Demo: Block 13-D, behind the bakery', 'shares_needed' => 4, 'price' => 6000, 'members' => [2, 1, 1], 'hours_ago' => 8],
+            ['area' => 'PECHS', 'status' => TankerGroupStatus::OnTheWay, 'landmark' => 'Demo: Block 2, lane opposite the school', 'shares_needed' => 3, 'price' => 5400, 'members' => [1, 1, 1], 'hours_ago' => 20],
+            ['area' => 'Malir', 'status' => TankerGroupStatus::Delivered, 'landmark' => 'Demo: Street 9, by the mosque', 'shares_needed' => 2, 'price' => 4000, 'members' => [1, 1], 'hours_ago' => 48],
+        ];
+        $printedLinks = [];
+
+        foreach ($demoGroups as $index => $data) {
+            $area = $areas->get($data['area']);
+
+            if ($area === null) {
+                continue;
+            }
+
+            $createdAt = $now->subHours($data['hours_ago']);
+            $group = new TankerGroup([
+                'area_id' => $area->id,
+                'lane_landmark' => $data['landmark'],
+                'shares_needed' => $data['shares_needed'],
+                'total_price_pkr' => $data['price'],
+                'status' => $data['status'],
+                'is_demo' => true,
+            ]);
+            $group->created_at = $createdAt;
+
+            if (in_array($data['status'], [TankerGroupStatus::OnTheWay, TankerGroupStatus::Delivered], true)) {
+                $driverToken = TankerToken::generate();
+                $group->driver_name = 'Demo Driver '.($index + 1);
+                $group->driver_phone = '+92300000090'.$index;
+                $group->driver_token_hash = $driverToken['hash'];
+                $group->driver_assigned_at = $createdAt->addHours(2);
+                $group->driver_link_expires_at = $data['status'] === TankerGroupStatus::OnTheWay
+                    ? $now->addHours(max(1, (int) config('paani.tanker.driver_link_hours', 12)))
+                    : $createdAt->addHours(14);
+
+                if ($data['status'] === TankerGroupStatus::OnTheWay) {
+                    $group->tanker_lat = round($area->lat + 0.004, 6);
+                    $group->tanker_lng = round($area->lng - 0.003, 6);
+                    $group->tanker_location_at = $now;
+                    $printedLinks[] = "Driver, {$data['area']}: ".route('tanker.driver.show', $driverToken['token']);
+                } else {
+                    $group->delivered_at = $createdAt->addHours(5);
+                }
+            }
+
+            $group->save();
+
+            foreach ($data['members'] as $position => $shares) {
+                $memberToken = TankerToken::generate();
+                $group->members()->create([
+                    'name' => self::DEMO_RESIDENT_NAMES[($index * 3 + $position) % count(self::DEMO_RESIDENT_NAMES)],
+                    'phone' => sprintf('+9230000%02d%03d', $index, $position + 1),
+                    'shares' => $shares,
+                    'is_creator' => $position === 0,
+                    'token_hash' => $memberToken['hash'],
+                    'device_hash' => DeviceHash::make("demo-tanker-{$index}-{$position}"),
+                    'ip_hash' => DeviceHash::makeIp("demo-tanker-{$index}-{$position}"),
+                ]);
+
+                if ($position === 0) {
+                    $printedLinks[] = "Member, {$data['area']}: ".route('tanker.members.show', $memberToken['token']);
+                }
+            }
+        }
+
+        if ($printedLinks !== [] && $this->command !== null) {
+            $this->command->info('Demo Saanjha Tanker private links (shown once; only hashes are stored):');
+
+            foreach ($printedLinks as $link) {
+                $this->command->line('  '.$link);
+            }
         }
     }
 

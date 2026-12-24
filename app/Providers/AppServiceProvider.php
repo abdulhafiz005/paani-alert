@@ -79,6 +79,13 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('tanker-location', function (Request $request): Limit {
+            $token = $request->route('driverToken');
+            $perMinute = max(1, (int) config('paani.tanker.rate_limits.location_per_minute', 30));
+
+            return Limit::perMinute($perMinute)->by('tanker:location:'.hash('sha256', is_string($token) ? $token : ''));
+        });
+
         RateLimiter::for('leak-reports', function (Request $request): array {
             $ip = $request->ip() ?? 'unknown';
             $deviceHash = DeviceHash::fromRequest($request);

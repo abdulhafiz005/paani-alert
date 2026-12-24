@@ -1,9 +1,11 @@
 <?php
 
+use App\Enums\TankerGroupStatus;
 use App\Models\Area;
 use App\Models\LeakReport;
 use App\Models\LeakTicket;
 use App\Models\SupplyReport;
+use App\Models\TankerGroup;
 use App\Support\DeviceHash;
 use App\Support\GeoDistance;
 use Database\Seeders\DemoDataSeeder;
@@ -61,6 +63,16 @@ test('demo data seeder populates all four live statuses, estimate cases, and is 
 
     expect(SupplyReport::where('is_demo', false)->count())->toBe(0);
 
+    $tankerGroups = TankerGroup::query()->withSum('members', 'shares')->get();
+    expect($tankerGroups)->not->toBeEmpty()
+        ->and($tankerGroups->every(fn (TankerGroup $group): bool => $group->is_demo))->toBeTrue()
+        ->and($tankerGroups->pluck('status')->map->value->all())
+        ->toEqualCanonicalizing(['forming', 'full', 'on_the_way', 'delivered']);
+
+    foreach ($tankerGroups as $group) {
+        expect((int) $group->members_sum_shares)->toBe($group->status === TankerGroupStatus::Forming ? 3 : $group->shares_needed);
+    }
+
     $supplyCount = SupplyReport::count();
     $ticketCount = LeakTicket::count();
     $reportCount = LeakReport::count();
@@ -71,5 +83,6 @@ test('demo data seeder populates all four live statuses, estimate cases, and is 
     expect(SupplyReport::count())->toBe($supplyCount)
         ->and(LeakTicket::count())->toBe($ticketCount)
         ->and(LeakReport::count())->toBe($reportCount)
+        ->and(TankerGroup::count())->toBe(4)
         ->and(Area::count())->toBe(12);
 });

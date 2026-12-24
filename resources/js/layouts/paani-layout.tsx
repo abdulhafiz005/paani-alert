@@ -29,7 +29,7 @@ export function useLocale(): {
 
 interface PaaniLayoutProps {
     children: ReactNode;
-    activeTab: 'supply' | 'leaks' | 'report';
+    activeTab?: 'supply' | 'leaks' | 'report';
 }
 
 export default function PaaniLayout({ children, activeTab }: PaaniLayoutProps) {

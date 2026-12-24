@@ -132,3 +132,80 @@ export interface LeakPriorityWeights {
     day_weight: number;
     max_devices_per_ip: number;
 }
+
+export type TankerGroupStatus =
+    | 'forming'
+    | 'full'
+    | 'driver_assigned'
+    | 'on_the_way'
+    | 'delivered';
+
+export interface PublicTankerGroup {
+    id: number;
+    status: TankerGroupStatus;
+    is_demo: boolean;
+    shares_needed: number;
+    shares_taken: number;
+    member_count: number;
+    total_price_pkr: number;
+    cost_per_share: number;
+    created_at: string | null;
+}
+
+/**
+ * For members, other people appear as first name only and phone is null
+ * except for the group creator (and the viewer's own entry).
+ */
+export interface TankerGroupMemberDetails {
+    id: number;
+    name: string;
+    phone: string | null;
+    shares: number;
+    is_creator: boolean;
+    is_you: boolean;
+}
+
+export interface TankerPosition {
+    lat: number;
+    lng: number;
+    updated_at: string | null;
+}
+
+export interface PrivateTankerGroup extends PublicTankerGroup {
+    area: {
+        id: number;
+        name: string;
+        name_ur: string;
+        lat: number;
+        lng: number;
+    };
+    lane_landmark: string;
+    members: TankerGroupMemberDetails[];
+    driver: {
+        name: string;
+        phone: string | null;
+        assigned_at: string | null;
+    } | null;
+    tanker: TankerPosition | null;
+    delivered_at: string | null;
+}
+
+export interface AdminTankerGroup extends PrivateTankerGroup {
+    driver_link_expires_at: string | null;
+    driver_link_expired: boolean;
+    can_assign_driver: boolean;
+}
+
+export interface TankerTrip {
+    status: TankerGroupStatus;
+    is_demo: boolean;
+    expired: boolean;
+    expires_at: string | null;
+    driver_name: string | null;
+    shares_needed: number;
+    area: {
+        name: string;
+        name_ur: string;
+    };
+    last_location_at: string | null;
+}

@@ -139,6 +139,33 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Saanjha Tanker (Shared Tanker Groups)
+    |--------------------------------------------------------------------------
+    |
+    | Residents split one water tanker into shares. No payments happen in the
+    | app: the cost per share is only an estimate from the entered total.
+    |
+    | driver_link_hours: how long an admin-issued driver link keeps working.
+    | Rate limits are per hour, per device and per hashed IP network.
+    |
+    */
+    'tanker' => [
+        'min_shares' => (int) env('PAANI_TANKER_MIN_SHARES', 2),
+        'max_shares' => (int) env('PAANI_TANKER_MAX_SHARES', 20),
+        'min_total_price_pkr' => (int) env('PAANI_TANKER_MIN_TOTAL_PRICE_PKR', 500),
+        'max_total_price_pkr' => (int) env('PAANI_TANKER_MAX_TOTAL_PRICE_PKR', 200000),
+        'driver_link_hours' => (int) env('PAANI_TANKER_DRIVER_LINK_HOURS', 12),
+        'rate_limits' => [
+            'create_per_device_per_hour' => (int) env('PAANI_TANKER_CREATE_PER_DEVICE_PER_HOUR', 3),
+            'create_per_ip_per_hour' => (int) env('PAANI_TANKER_CREATE_PER_IP_PER_HOUR', 20),
+            'join_per_device_per_hour' => (int) env('PAANI_TANKER_JOIN_PER_DEVICE_PER_HOUR', 10),
+            'join_per_ip_per_hour' => (int) env('PAANI_TANKER_JOIN_PER_IP_PER_HOUR', 60),
+            'location_per_minute' => (int) env('PAANI_TANKER_LOCATION_PER_MINUTE', 30),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Include Demo Reports By Default
     |--------------------------------------------------------------------------
     |

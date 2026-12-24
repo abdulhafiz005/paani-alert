@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { store as supplyReportsStore } from '@/actions/App/Http/Controllers/Api/SupplyReportController';
 import AreaSupplyMap from '@/components/area-supply-map';
@@ -13,6 +13,7 @@ import {
     formatRelativeTime,
 } from '@/lib/paani';
 import { home } from '@/routes';
+import { area as tankerArea } from '@/routes/tanker';
 import type { Area, SupplyStatus } from '@/types/paani';
 
 interface SupplyIndexProps {
@@ -399,6 +400,14 @@ function SupplyContent({
                             </button>
                         </div>
                         {renderReportButtons(selectedArea)}
+                        <Link
+                            href={tankerArea.url(selectedArea.id)}
+                            className="flex min-h-11 items-center justify-center rounded-lg border border-paani-200 px-3 text-sm font-semibold text-paani-700 hover:bg-paani-50 dark:border-paani-800 dark:text-paani-200 dark:hover:bg-paani-900/40"
+                        >
+                            {locale === 'ur'
+                                ? 'سانجھا ٹینکر گروپ دیکھیں یا شروع کریں'
+                                : 'View or start a Saanjha Tanker group'}
+                        </Link>
 
                         {selectedArea.estimate && (
                             <div
@@ -667,6 +676,15 @@ function SupplyContent({
                                         ? 'متوقع وقت اور 14 دن کی تاریخ دیکھیں'
                                         : 'Estimate & 14-day history'}
                                 </button>
+
+                                <Link
+                                    href={tankerArea.url(area.id)}
+                                    className="flex min-h-11 w-full items-center justify-center rounded-lg border border-paani-200 px-3 py-1.5 text-xs font-semibold text-paani-700 transition hover:bg-paani-50 dark:border-paani-800 dark:text-paani-200 dark:hover:bg-paani-900/40"
+                                >
+                                    {locale === 'ur'
+                                        ? 'سانجھا ٹینکر: پڑوسیوں کے ساتھ ٹینکر منگوائیں'
+                                        : 'Saanjha Tanker: share a tanker with neighbours'}
+                                </Link>
                             </article>
                         );
                     })}
