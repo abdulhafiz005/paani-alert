@@ -1,0 +1,364 @@
+import { Head, router } from '@inertiajs/react';
+import { useState } from 'react';
+import { store as supplyReportsStore } from '@/actions/App/Http/Controllers/Api/SupplyReportController';
+import PaaniLayout, { useLocale } from '@/layouts/paani-layout';
+import { getCsrfToken, getDeviceId } from '@/lib/device';
+import { SIGNAL_META, formatRelativeTime } from '@/lib/paani';
+import { home } from '@/routes';
+import type { Area, SupplyStatus } from '@/types/paani';
+
+interface SupplyIndexProps {
+    areas: Area[];
+    includeDemo: boolean;
+    windowHours: number;
+    cooldownMinutes: number;
+}
+
+interface AreaFeedback {
+    type: 'success' | 'error';
+    message: string;
+}
+
+function SupplyContent({
+    areas,
+    includeDemo,
+    windowHours,
+    cooldownMinutes,
+}: SupplyIndexProps) {
+    const { locale } = useLocale();
+    const [search, setSearch] = useState('');
+    const [submittingKey, setSubmittingKey] = useState<string | null>(null);
+    const [feedbackByArea, setFeedbackByArea] = useState<
+        Record<number, AreaFeedback>
+    >({});
+
+    const normalizedSearch = search.trim().toLowerCase();
+    const filteredAreas = areas.filter(
+        (area) =>
+            normalizedSearch === '' ||
+            area.name.toLowerCase().includes(normalizedSearch) ||
+            area.name_ur.includes(search.trim()),
+    );
+
+    const totals = areas.reduce(
+        (acc, area) => {
+            acc[area.summary.signal] += 1;
+            return acc;
+        },
+        { flowing: 0, dry: 0, mixed: 0, no_data: 0 },
+    );
+
+    const handleToggleDemo = (): void => {
+        router.get(
+            home.url({ query: { include_demo: includeDemo ? 0 : 1 } }),
+            {},
+            { preserveScroll: true, preserveState: true },
+        );
+    };
+
+    const handleReport = async (
+        area: Area,
+        status: SupplyStatus,
+    ): Promise<void> => {
+        const key = `${area.id}:${status}`;
+        setSubmittingKey(key);
+        setFeedbackByArea((prev) => {
+            const next = { ...prev };
+            delete next[area.id];
+            return next;
+        });
+
+        try {
+            const csrfToken = getCsrfToken();
+            const response = await fetch(supplyReportsStore.url(), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-Device-Id': getDeviceId(),
+                    ...(csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {}),
+                },
+                body: JSON.stringify({
+                    area_id: area.id,
+                    status,
+                }),
+            });
+
+            const payload = (await response.json().catch(() => null)) as {
+                message?: string;
+                errors?: { area_id?: string[]; status?: string[] };
+            } | null;
+
+            if (!response.ok) {
+                const errorMessage =
+                    payload?.errors?.area_id?.[0] ??
+                    payload?.errors?.status?.[0] ??
+                    payload?.message ??
+                    (locale === 'ur'
+                        ? 'رپورٹ محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔'
+                        : 'Could not save report. Please try again.');
+
+                setFeedbackByArea((prev) => ({
+                    ...prev,
+                    [area.id]: { type: 'error', message: errorMessage },
+                }));
+                return;
+            }
+
+            setFeedbackByArea((prev) => ({
+                ...prev,
+                [area.id]: {
+                    type: 'success',
+                    message:
+                        locale === 'ur'
+                            ? status === 'came'
+                                ? 'شکریہ! پانی آنے کی رپورٹ درج ہو گئی۔'
+                                : 'شکریہ! پانی نہ آنے کی رپورٹ درج ہو گئی۔'
+                            : status === 'came'
+                              ? 'Thanks! Recorded that water came.'
+                              : 'Thanks! Recorded that there is no water.',
+                },
+            }));
+
+            router.reload({ only: ['areas'] });
+        } catch {
+            setFeedbackByArea((prev) => ({
+                ...prev,
+                [area.id]: {
+                    type: 'error',
+                    message:
+                        locale === 'ur'
+                            ? 'انٹرنیٹ کنکشن چیک کریں۔'
+                            : 'Network error. Please check your connection.',
+                },
+            }));
+        } finally {
+            setSubmittingKey(null);
+        }
+    };
+
+    return (
+        <div className="space-y-5">
+            <section className="rounded-2xl bg-gradient-to-br from-paani-700 to-paani-900 p-5 text-white shadow-sm">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="space-y-1.5">
+                        <h1 className="text-2xl font-semibold tracking-tight">
+                            {locale === 'ur'
+                                ? 'آج آپ کے علاقے میں پانی آیا؟'
+                                : 'Is water flowing in your area?'}
+                        </h1>
+                        <p className="max-w-xl text-sm text-paani-100">
+                            {locale === 'ur'
+                                ? `لاگ ان کے بغیر ایک ٹیپ میں رپورٹ کریں۔ پچھلے ${windowHours} گھنٹوں کی رپورٹس۔`
+                                : `Tap once to update your neighbourhood — no account needed. Rolling ${windowHours}-hour pulse, ${cooldownMinutes}-minute cooldown per area.`}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={handleToggleDemo}
+                        className="inline-flex shrink-0 items-center gap-2 self-start rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/25 sm:self-auto"
+                    >
+                        <span
+                            className={`h-2 w-2 rounded-full ${
+                                includeDemo ? 'bg-amber-300' : 'bg-emerald-300'
+                            }`}
+                        />
+                        {includeDemo
+                            ? locale === 'ur'
+                                ? 'ڈیمو ڈیٹا شامل ہے'
+                                : 'Showing demo + live'
+                            : locale === 'ur'
+                              ? 'صرف لائیو ڈیٹا'
+                              : 'Live reports only'}
+                    </button>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    <div className="rounded-xl bg-white/10 px-3 py-2.5">
+                        <div className="text-xs text-paani-100">
+                            {locale === 'ur' ? 'پانی آ رہا ہے' : 'Flowing'}
+                        </div>
+                        <div className="text-xl font-semibold">
+                            {totals.flowing}
+                        </div>
+                    </div>
+                    <div className="rounded-xl bg-white/10 px-3 py-2.5">
+                        <div className="text-xs text-paani-100">
+                            {locale === 'ur' ? 'پانی نہیں' : 'No water'}
+                        </div>
+                        <div className="text-xl font-semibold">
+                            {totals.dry}
+                        </div>
+                    </div>
+                    <div className="rounded-xl bg-white/10 px-3 py-2.5">
+                        <div className="text-xs text-paani-100">
+                            {locale === 'ur' ? 'ملی جلی' : 'Mixed'}
+                        </div>
+                        <div className="text-xl font-semibold">
+                            {totals.mixed}
+                        </div>
+                    </div>
+                    <div className="rounded-xl bg-white/10 px-3 py-2.5">
+                        <div className="text-xs text-paani-100">
+                            {locale === 'ur' ? 'رپورٹ درکار' : 'Needs report'}
+                        </div>
+                        <div className="text-xl font-semibold">
+                            {totals.no_data}
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <div className="flex items-center gap-3">
+                <input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder={
+                        locale === 'ur'
+                            ? 'علاقہ تلاش کریں (مثلاً کلفٹن، صدر)...'
+                            : 'Search area (e.g. Clifton, Gulshan, Saddar)...'
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-xs transition placeholder:text-slate-400 focus:border-paani-500 focus:ring-2 focus:ring-paani-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                />
+            </div>
+
+            {filteredAreas.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+                    {locale === 'ur'
+                        ? 'اس نام سے کوئی علاقہ نہیں ملا۔'
+                        : 'No matching Karachi area found.'}
+                </div>
+            ) : (
+                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {filteredAreas.map((area) => {
+                        const signalMeta = SIGNAL_META[area.summary.signal];
+                        const camePct =
+                            area.summary.total_count > 0
+                                ? Math.round(
+                                      (area.summary.came_count /
+                                          area.summary.total_count) *
+                                          100,
+                                  )
+                                : 0;
+                        const feedback = feedbackByArea[area.id];
+                        const isBusy =
+                            submittingKey === `${area.id}:came` ||
+                            submittingKey === `${area.id}:none`;
+
+                        return (
+                            <article
+                                key={area.id}
+                                className="flex flex-col justify-between gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+                            >
+                                <div className="space-y-3">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div>
+                                            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                                                {area.name}
+                                            </h2>
+                                            <p
+                                                dir="rtl"
+                                                className="text-sm text-slate-500 dark:text-slate-400"
+                                            >
+                                                {area.name_ur}
+                                            </p>
+                                        </div>
+                                        <span
+                                            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${signalMeta.badgeClass}`}
+                                        >
+                                            <span
+                                                className={`h-1.5 w-1.5 rounded-full ${signalMeta.dotClass}`}
+                                            />
+                                            {signalMeta.label[locale]}
+                                        </span>
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                                            <span>
+                                                {locale === 'ur'
+                                                    ? `${area.summary.came_count} ہاں · ${area.summary.none_count} نہیں`
+                                                    : `${area.summary.came_count} came · ${area.summary.none_count} none`}
+                                            </span>
+                                            <span>
+                                                {formatRelativeTime(
+                                                    area.summary
+                                                        .latest_reported_at,
+                                                    locale,
+                                                )}
+                                            </span>
+                                        </div>
+                                        <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                            {area.summary.total_count > 0 && (
+                                                <div
+                                                    className="h-full rounded-full bg-emerald-500 transition-all"
+                                                    style={{
+                                                        width: `${camePct}%`,
+                                                    }}
+                                                />
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <button
+                                            type="button"
+                                            disabled={isBusy}
+                                            onClick={() =>
+                                                void handleReport(area, 'came')
+                                            }
+                                            className="rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-60"
+                                        >
+                                            {submittingKey === `${area.id}:came`
+                                                ? '...'
+                                                : locale === 'ur'
+                                                  ? 'پانی آیا'
+                                                  : 'Water came'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={isBusy}
+                                            onClick={() =>
+                                                void handleReport(area, 'none')
+                                            }
+                                            className="rounded-xl bg-rose-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 active:scale-[0.98] disabled:opacity-60"
+                                        >
+                                            {submittingKey === `${area.id}:none`
+                                                ? '...'
+                                                : locale === 'ur'
+                                                  ? 'نہیں آیا'
+                                                  : 'No water'}
+                                        </button>
+                                    </div>
+                                    {feedback && (
+                                        <p
+                                            className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ${
+                                                feedback.type === 'success'
+                                                    ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                                                    : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200'
+                                            }`}
+                                        >
+                                            {feedback.message}
+                                        </p>
+                                    )}
+                                </div>
+                            </article>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+}
+
+export default function SupplyIndex(props: SupplyIndexProps) {
+    return (
+        <PaaniLayout activeTab="supply">
+            <Head title="Supply Pulse" />
+            <SupplyContent {...props} />
+        </PaaniLayout>
+    );
+}

@@ -25,7 +25,10 @@ class LeakTicketResource extends JsonResource
             'status' => $this->status->value,
             'report_count' => $this->report_count,
             'first_seen_at' => $this->first_seen_at->toIso8601String(),
-            'reports' => LeakReportResource::collection($this->whenLoaded('leakReports')),
+            'reports' => $this->whenLoaded(
+                'leakReports',
+                fn (): array => LeakReportResource::collection($this->leakReports)->resolve($request),
+            ),
         ];
     }
 }

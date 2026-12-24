@@ -41,7 +41,10 @@ class AreaResource extends JsonResource
                     ? CarbonImmutable::parse($latestReportedAt)->toIso8601String()
                     : null,
             ],
-            'recent_reports' => SupplyReportResource::collection($this->whenLoaded('supplyReports')),
+            'recent_reports' => $this->whenLoaded(
+                'supplyReports',
+                fn (): array => SupplyReportResource::collection($this->supplyReports)->resolve($request),
+            ),
         ];
     }
 }

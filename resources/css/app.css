@@ -8,4 +8,17 @@
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
+
+    --color-paani-50: oklch(0.97 0.02 225);
+    --color-paani-100: oklch(0.93 0.04 225);
+    --color-paani-200: oklch(0.86 0.08 225);
+    --color-paani-500: oklch(0.6 0.16 232);
+    --color-paani-600: oklch(0.52 0.16 236);
+    --color-paani-700: oklch(0.45 0.14 238);
+    --color-paani-900: oklch(0.28 0.09 242);
+}
+
+.leaflet-container {
+    z-index: 0;
+    font-family: inherit;
 }
