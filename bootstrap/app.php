@@ -30,6 +30,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn (): string => route('admin.leaks.index'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Free-text supply reports may contain personal details; never flash them back into the session.
+        $exceptions->dontFlash(['text']);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { store as supplyReportsStore } from '@/actions/App/Http/Controllers/Api/SupplyReportController';
 import AreaSupplyMap from '@/components/area-supply-map';
+import FreeTextReport from '@/components/free-text-report';
 import PaaniLayout, { useLocale } from '@/layouts/paani-layout';
 import { getCsrfToken, getDeviceId } from '@/lib/device';
 import {
@@ -93,13 +94,17 @@ function SupplyContent({
         );
     };
 
+    /**
+     * Submit a report through the normal endpoint (cooldown and IP limits apply).
+     * Returns the feedback shown, or null if a report for this area is already in flight.
+     */
     const handleReport = async (
         area: Area,
         status: SupplyStatus,
-    ): Promise<void> => {
+    ): Promise<AreaFeedback | null> => {
         // A ref blocks repeat taps before React re-renders the disabled buttons.
         if (inFlightAreaIds.current.has(area.id)) {
-            return;
+            return null;
         }
 
         inFlightAreaIds.current.add(area.id);
@@ -152,40 +157,41 @@ function SupplyContent({
                         'Could not save report. Please try again.';
                 }
 
-                setFeedbackByArea((prev) => ({
-                    ...prev,
-                    [area.id]: { type: 'error', message: errorMessage },
-                }));
-                return;
+                const failure: AreaFeedback = {
+                    type: 'error',
+                    message: errorMessage,
+                };
+                setFeedbackByArea((prev) => ({ ...prev, [area.id]: failure }));
+                return failure;
             }
 
-            setFeedbackByArea((prev) => ({
-                ...prev,
-                [area.id]: {
-                    type: 'success',
-                    message:
-                        locale === 'ur'
-                            ? status === 'came'
-                                ? 'شکریہ! پانی آنے کی رپورٹ درج ہو گئی۔'
-                                : 'شکریہ! پانی نہ آنے کی رپورٹ درج ہو گئی۔'
-                            : status === 'came'
-                              ? 'Thanks! Recorded that water came.'
-                              : 'Thanks! Recorded that there is no water.',
-                },
-            }));
+            const success: AreaFeedback = {
+                type: 'success',
+                message:
+                    locale === 'ur'
+                        ? status === 'came'
+                            ? 'شکریہ! پانی آنے کی رپورٹ درج ہو گئی۔'
+                            : 'شکریہ! پانی نہ آنے کی رپورٹ درج ہو گئی۔'
+                        : status === 'came'
+                          ? 'Thanks! Recorded that water came.'
+                          : 'Thanks! Recorded that there is no water.',
+            };
+            setFeedbackByArea((prev) => ({ ...prev, [area.id]: success }));
 
             router.reload({ only: ['areas'] });
+
+            return success;
         } catch {
-            setFeedbackByArea((prev) => ({
-                ...prev,
-                [area.id]: {
-                    type: 'error',
-                    message:
-                        locale === 'ur'
-                            ? 'انٹرنیٹ کنکشن چیک کریں۔'
-                            : 'Network error. Please check your connection.',
-                },
-            }));
+            const failure: AreaFeedback = {
+                type: 'error',
+                message:
+                    locale === 'ur'
+                        ? 'انٹرنیٹ کنکشن چیک کریں۔'
+                        : 'Network error. Please check your connection.',
+            };
+            setFeedbackByArea((prev) => ({ ...prev, [area.id]: failure }));
+
+            return failure;
         } finally {
             inFlightAreaIds.current.delete(area.id);
             setSubmittingKey(null);
@@ -326,6 +332,8 @@ function SupplyContent({
                     </div>
                 </div>
             </section>
+
+            <FreeTextReport areas={areas} onConfirm={handleReport} />
 
             <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">

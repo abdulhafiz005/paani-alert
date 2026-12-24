@@ -79,6 +79,17 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('supply-interpret', function (Request $request): array {
+            $ip = $request->ip() ?? 'unknown';
+            $deviceHash = DeviceHash::fromRequest($request);
+
+            return [
+                Limit::perMinute(max(1, (int) config('paani.free_text.rate_limits.per_device_per_minute', 5)))->by('interpret:device:'.$deviceHash.'|'.$ip),
+                Limit::perHour(max(1, (int) config('paani.free_text.rate_limits.per_device_per_hour', 30)))->by('interpret:device-hour:'.$deviceHash.'|'.$ip),
+                Limit::perMinute(max(1, (int) config('paani.free_text.rate_limits.per_ip_per_minute', 30)))->by('interpret:ip:'.$ip),
+            ];
+        });
+
         RateLimiter::for('tanker-location', function (Request $request): Limit {
             $token = $request->route('driverToken');
             $perMinute = max(1, (int) config('paani.tanker.rate_limits.location_per_minute', 30));

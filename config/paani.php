@@ -139,6 +139,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Report In Your Own Words (Gemini)
+    |--------------------------------------------------------------------------
+    |
+    | Free text (English, Urdu or Roman Urdu) is sent to Gemini only to
+    | suggest an area and status for the user to confirm. The text is never
+    | logged or stored; only the confirmed report is saved, through the
+    | normal supply report endpoint with its cooldown and IP limits.
+    |
+    */
+    'free_text' => [
+        'max_characters' => (int) env('PAANI_FREE_TEXT_MAX_CHARACTERS', 300),
+        'rate_limits' => [
+            'per_device_per_minute' => (int) env('PAANI_FREE_TEXT_PER_DEVICE_PER_MINUTE', 5),
+            'per_device_per_hour' => (int) env('PAANI_FREE_TEXT_PER_DEVICE_PER_HOUR', 30),
+            'per_ip_per_minute' => (int) env('PAANI_FREE_TEXT_PER_IP_PER_MINUTE', 30),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Saanjha Tanker (Shared Tanker Groups)
     |--------------------------------------------------------------------------
     |
