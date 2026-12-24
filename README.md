@@ -1,4 +1,4 @@
-# Paani Alert
+# Pani Kab?
 
 **Crowd-sourced water supply alerts for Karachi, in English and Urdu.**
 
@@ -13,7 +13,7 @@ Residents tap one button to say whether water came to their area. The site combi
 > - **AI only fills in the report.** The "Report in your own words" box uses Google Gemini to suggest an area and a status. The user confirms or corrects that suggestion, and only then is it sent as a normal report. AI does not decide statuses, estimates, leak priority or anything else.
 > - **Not official.** Statuses and estimates come from resident reports and can be wrong. They are not a water utility schedule, and every public page says so.
 
-![Paani Alert home page on a phone](docs/media/home-mobile-en.png)
+![Pani Kab? home page on a phone](docs/media/home-mobile-en.png)
 
 ## Contents
 
@@ -35,7 +35,7 @@ Residents tap one button to say whether water came to their area. The site combi
 
 In much of Karachi, piped water arrives on an irregular schedule, sometimes for only a few hours every few days, and there is no reliable public timetable. Households miss supply windows, buy expensive tanker water, and have no easy way to tell their neighbours, or the people who fix pipes, what is happening on their street. Leaking mains waste water for days because no one knows which leaks matter most.
 
-Paani Alert puts that local knowledge in one place. Reporting takes one tap, needs no account, and works on a cheap phone in English or Urdu.
+Pani Kab? ("When will the water come?") puts that local knowledge in one place. Reporting takes one tap, needs no account, and works on a cheap phone in English or Urdu.
 
 ## Features
 

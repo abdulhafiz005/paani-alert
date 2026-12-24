@@ -1,4 +1,4 @@
-# Deploying Paani Alert (Ubuntu 24.04 EC2, Nginx, PHP-FPM, SQLite, HTTPS)
+# Deploying Pani Kab? (Ubuntu 24.04 EC2, Nginx, PHP-FPM, SQLite, HTTPS)
 
 One EC2 instance, no load balancer. Nginx terminates HTTPS (Let's Encrypt) and passes PHP to PHP-FPM. The database is a single SQLite file. There are no queue workers or scheduled tasks to run.
 
@@ -94,7 +94,7 @@ This writes the whole file. `APP_KEY` and `GEMINI_API_KEY` stay empty here: the 
 ```bash
 cd /var/www/paani-alert
 cat > .env <<EOF
-APP_NAME="Paani Alert"
+APP_NAME="Pani Kab?"
 APP_ENV=production
 APP_KEY=
 APP_DEBUG=false
@@ -234,7 +234,7 @@ This is the complete config. It includes:
 
 ```bash
 sudo tee /etc/nginx/sites-available/paani-alert > /dev/null <<'EOF'
-# Paani Alert. Keep private member/driver tokens out of the access log.
+# Pani Kab? (paani-alert): keep private member/driver tokens out of the access log.
 map $request_uri $paani_safe_uri {
     "~^/tanker/(?<paani_kind>[md])/[^/?#]+(?<paani_rest>.*)$" "/tanker/$paani_kind/[redacted]$paani_rest";
     default $request_uri;

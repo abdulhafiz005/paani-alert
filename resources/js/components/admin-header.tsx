@@ -23,7 +23,7 @@ export default function AdminHeader({ active }: AdminHeaderProps) {
                         href={home.url()}
                         className="text-base font-semibold tracking-tight text-slate-900 dark:text-white"
                     >
-                        Paani Alert
+                        Pani Kab?
                     </Link>
                     <div className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">
                         Admin · {auth.user?.name}

@@ -12,7 +12,7 @@ export default function Login() {
                         href={home.url()}
                         className="inline-flex min-h-11 items-center text-sm font-semibold text-paani-600 hover:underline"
                     >
-                        ← Paani Alert
+                        ← Pani Kab?
                     </Link>
                     <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
                         Admin sign in

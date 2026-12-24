@@ -141,11 +141,11 @@ export default function PaaniLayout({ children, activeTab }: PaaniLayoutProps) {
                             </span>
                             <div className="leading-tight">
                                 <div className="text-base font-semibold tracking-tight text-slate-900 dark:text-white">
-                                    Paani Alert
+                                    {locale === 'ur' ? 'پانی کب؟' : 'Pani Kab?'}
                                 </div>
                                 <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                                     {locale === 'ur'
-                                        ? 'کراچی پانی الرٹ'
+                                        ? 'کراچی · لاگ اِن کی ضرورت نہیں'
                                         : 'Karachi · No login'}
                                 </div>
                             </div>
