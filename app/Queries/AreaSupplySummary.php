@@ -5,12 +5,17 @@ namespace App\Queries;
 use App\Enums\SupplyStatus;
 use App\Models\Area;
 use App\Models\SupplyReport;
+use App\Support\DeviceIpCap;
 use Illuminate\Database\Eloquent\Collection;
 
 class AreaSupplySummary
 {
+    public function __construct(
+        private NextSupplyEstimate $nextSupplyEstimate = new NextSupplyEstimate,
+    ) {}
+
     /**
-     * Load all areas with aggregated rolling-window supply report counts and latest signal.
+     * Load all areas with aggregated rolling-window supply report counts, latest signal, and next-supply estimate.
      *
      * @return Collection<int, Area>
      */
@@ -22,7 +27,7 @@ class AreaSupplySummary
     }
 
     /**
-     * Load a single area with its aggregated rolling-window supply report counts and latest signal.
+     * Load a single area with its aggregated rolling-window supply report counts, latest signal, and next-supply estimate.
      */
     public function find(Area $area, bool $includeDemo): Area
     {
@@ -54,7 +59,7 @@ class AreaSupplySummary
     }
 
     /**
-     * Attach rolling-window counts, latest report metadata, and IP-capped signals to areas.
+     * Attach rolling-window counts, latest report metadata, IP-capped signals, and estimates to areas.
      *
      * @param  Collection<int, Area>  $areas
      * @return Collection<int, Area>
@@ -79,6 +84,8 @@ class AreaSupplySummary
             ->get()
             ->groupBy('area_id');
 
+        $estimatesByArea = $this->nextSupplyEstimate->forAreas($areas, $includeDemo);
+
         foreach ($areas as $area) {
             /** @var Collection<int, SupplyReport> $reports */
             $reports = $reportsByArea->get($area->id, new Collection);
@@ -87,10 +94,6 @@ class AreaSupplySummary
             $noneCount = 0;
             $demoCount = 0;
             $latestReport = null;
-
-            /** @var array<string, array{ip_key: string, status: SupplyStatus, first_seen: int}> $devices */
-            $devices = [];
-            $order = 0;
 
             foreach ($reports as $report) {
                 if ($report->status === SupplyStatus::Came) {
@@ -104,38 +107,13 @@ class AreaSupplySummary
                 }
 
                 $latestReport = $report;
-                $deviceHash = $report->device_hash;
-                $ipKey = $report->ip_hash ?? 'legacy:'.$deviceHash;
-
-                if (! isset($devices[$deviceHash])) {
-                    $devices[$deviceHash] = [
-                        'ip_key' => $ipKey,
-                        'status' => $report->status,
-                        'first_seen' => $order++,
-                    ];
-                } else {
-                    // Keep the device's first IP bucket & arrival slot while using its latest status.
-                    $devices[$deviceHash]['status'] = $report->status;
-                }
             }
 
-            uasort($devices, fn (array $left, array $right): int => $left['first_seen'] <=> $right['first_seen']);
-
-            /** @var array<string, int> $devicesCountedPerIp */
-            $devicesCountedPerIp = [];
+            $cappedDevices = DeviceIpCap::apply($reports, $maxPerIp);
             $effectiveCameCount = 0;
             $effectiveNoneCount = 0;
 
-            foreach ($devices as $device) {
-                $ipKey = $device['ip_key'];
-                $used = $devicesCountedPerIp[$ipKey] ?? 0;
-
-                if ($used >= $maxPerIp) {
-                    continue;
-                }
-
-                $devicesCountedPerIp[$ipKey] = $used + 1;
-
+            foreach ($cappedDevices as $device) {
                 if ($device['status'] === SupplyStatus::Came) {
                     $effectiveCameCount++;
                 } else {
@@ -144,6 +122,10 @@ class AreaSupplySummary
             }
 
             $distinctDeviceCount = $effectiveCameCount + $effectiveNoneCount;
+            $estimateData = $estimatesByArea[$area->id] ?? [
+                'estimate' => null,
+                'history_14d' => [],
+            ];
 
             $area->setAttribute('came_count', $cameCount);
             $area->setAttribute('none_count', $noneCount);
@@ -153,6 +135,8 @@ class AreaSupplySummary
             $area->setAttribute('distinct_device_count', $distinctDeviceCount);
             $area->setAttribute('latest_status', $latestReport?->status->value);
             $area->setAttribute('latest_reported_at', $latestReport?->reported_at->toDateTimeString());
+            $area->setAttribute('next_estimate', $estimateData['estimate']);
+            $area->setAttribute('history_14d', $estimateData['history_14d']);
         }
 
         return $areas;

@@ -28,6 +28,8 @@ class AreaResource extends JsonResource
         $distinctDeviceCount = (int) ($this->getAttribute('distinct_device_count') ?? 0);
         $latestStatus = $this->getAttribute('latest_status');
         $latestReportedAt = $this->getAttribute('latest_reported_at');
+        $nextEstimate = $this->getAttribute('next_estimate');
+        $history14d = $this->getAttribute('history_14d');
 
         return [
             'id' => $this->id,
@@ -49,6 +51,8 @@ class AreaResource extends JsonResource
                     ? CarbonImmutable::parse($latestReportedAt)->toIso8601String()
                     : null,
             ],
+            'estimate' => $nextEstimate,
+            'history_14d' => is_array($history14d) ? $history14d : [],
             'recent_reports' => $this->whenLoaded(
                 'supplyReports',
                 fn (): array => SupplyReportResource::collection($this->supplyReports)->resolve($request),

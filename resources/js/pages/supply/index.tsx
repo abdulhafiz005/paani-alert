@@ -4,7 +4,7 @@ import { store as supplyReportsStore } from '@/actions/App/Http/Controllers/Api/
 import AreaSupplyMap from '@/components/area-supply-map';
 import PaaniLayout, { useLocale } from '@/layouts/paani-layout';
 import { getCsrfToken, getDeviceId } from '@/lib/device';
-import { SIGNAL_META, formatRelativeTime } from '@/lib/paani';
+import { CONFIDENCE_META, SIGNAL_META, formatRelativeTime } from '@/lib/paani';
 import { home } from '@/routes';
 import type { Area, SupplyStatus } from '@/types/paani';
 
@@ -353,6 +353,142 @@ function SupplyContent({
                             </button>
                         </div>
                         {renderReportButtons(selectedArea)}
+
+                        {selectedArea.estimate && (
+                            <div
+                                data-testid="selected-area-estimate"
+                                className="mt-4 space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800"
+                            >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                                        {locale === 'ur'
+                                            ? 'اگلی متوقع پانی کی فراہمی'
+                                            : 'Next supply estimate'}
+                                    </h4>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        {selectedArea.estimate
+                                            .uses_demo_data && (
+                                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
+                                                {locale === 'ur'
+                                                    ? 'ڈیمو ڈیٹا'
+                                                    : 'Demo data'}
+                                            </span>
+                                        )}
+                                        {selectedArea.estimate.confidence && (
+                                            <span
+                                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${CONFIDENCE_META[selectedArea.estimate.confidence].badgeClass}`}
+                                            >
+                                                {
+                                                    CONFIDENCE_META[
+                                                        selectedArea.estimate
+                                                            .confidence
+                                                    ].label[locale]
+                                                }
+                                            </span>
+                                        )}
+                                        {selectedArea.estimate.is_overdue && (
+                                            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800 dark:bg-rose-950/70 dark:text-rose-200">
+                                                {locale === 'ur'
+                                                    ? 'تاخیر کا شکار'
+                                                    : 'Overdue'}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {selectedArea.estimate.status ===
+                                'insufficient_events' ? (
+                                    <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
+                                        {locale === 'ur'
+                                            ? `اندازے کے لیے کم از کم ${selectedArea.estimate.min_events} تصدیق شدہ پانی کی رپورٹس درکار ہیں (موجود: ${selectedArea.estimate.event_count})۔`
+                                            : `Not enough history yet for an estimate (${selectedArea.estimate.event_count}/${selectedArea.estimate.min_events} confirmed supply events in the last 30 days).`}
+                                    </p>
+                                ) : (
+                                    <div
+                                        className={`rounded-xl px-3.5 py-3 text-sm ${
+                                            selectedArea.estimate.is_overdue
+                                                ? 'bg-rose-50 text-rose-900 ring-1 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-100 dark:ring-rose-800'
+                                                : 'bg-paani-50 text-paani-900 ring-1 ring-paani-200 dark:bg-paani-900/40 dark:text-paani-100 dark:ring-paani-700'
+                                        }`}
+                                    >
+                                        <div className="font-semibold">
+                                            {locale === 'ur'
+                                                ? selectedArea.estimate
+                                                      .display_range_ur
+                                                : selectedArea.estimate
+                                                      .display_range}
+                                        </div>
+                                        <div className="mt-1 text-xs opacity-80">
+                                            {selectedArea.estimate.is_overdue
+                                                ? locale === 'ur'
+                                                    ? `متوقع وقت گزر چکا اور نئی سپلائی کی رپورٹ نہیں ملی۔ اوسط وقفہ: ${selectedArea.estimate.median_gap_hours} گھنٹے (${selectedArea.estimate.event_count} واقعات)۔`
+                                                    : `Expected window has passed with no new supply confirmed. Median gap: ${selectedArea.estimate.median_gap_hours}h across ${selectedArea.estimate.event_count} events (${selectedArea.estimate.timezone}).`
+                                                : locale === 'ur'
+                                                  ? `اوسط وقفہ: ${selectedArea.estimate.median_gap_hours} گھنٹے (${selectedArea.estimate.event_count} واقعات · پاکستان وقت)۔`
+                                                  : `Based on median gap of ${selectedArea.estimate.median_gap_hours}h across ${selectedArea.estimate.event_count} events (${selectedArea.estimate.timezone}).`}
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className="space-y-2">
+                                    <h5 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+                                        {locale === 'ur'
+                                            ? 'پچھلے 14 دن کی فراہمی کی تاریخ'
+                                            : '14-day supply history'}
+                                    </h5>
+
+                                    {selectedArea.history_14d.length === 0 ? (
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {locale === 'ur'
+                                                ? 'پچھلے 14 دنوں میں کوئی تصدیق شدہ سپلائی نہیں ملی۔'
+                                                : 'No confirmed supply events in the last 14 days.'}
+                                        </p>
+                                    ) : (
+                                        <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-100 dark:divide-slate-800 dark:border-slate-800">
+                                            {selectedArea.history_14d.map(
+                                                (event) => (
+                                                    <li
+                                                        key={event.started_at}
+                                                        className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                                                    >
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                                                            <span className="font-medium text-slate-800 dark:text-slate-200">
+                                                                {
+                                                                    event.display_date
+                                                                }{' '}
+                                                                ·{' '}
+                                                                {
+                                                                    event.display_time
+                                                                }
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex items-center gap-1.5">
+                                                            {event.has_demo_reports && (
+                                                                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
+                                                                    {locale ===
+                                                                    'ur'
+                                                                        ? 'ڈیمو'
+                                                                        : 'Demo'}
+                                                                </span>
+                                                            )}
+                                                            <span className="text-slate-500 dark:text-slate-400">
+                                                                {
+                                                                    event.device_count
+                                                                }{' '}
+                                                                {locale === 'ur'
+                                                                    ? 'ڈیوائسز'
+                                                                    : 'devices'}
+                                                            </span>
+                                                        </div>
+                                                    </li>
+                                                ),
+                                            )}
+                                        </ul>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
             </section>
@@ -461,6 +597,16 @@ function SupplyContent({
                                 </div>
 
                                 {renderReportButtons(area)}
+
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedAreaId(area.id)}
+                                    className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                                >
+                                    {locale === 'ur'
+                                        ? 'متوقع وقت اور 14 دن کی تاریخ دیکھیں'
+                                        : 'Estimate & 14-day history'}
+                                </button>
                             </article>
                         );
                     })}

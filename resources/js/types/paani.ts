@@ -4,6 +4,10 @@ export type SupplySignal = 'flowing' | 'dry' | 'mixed' | 'not_enough_reports';
 
 export type LeakTicketStatus = 'open' | 'in_progress' | 'resolved';
 
+export type EstimateStatus = 'insufficient_events' | 'estimated' | 'overdue';
+
+export type EstimateConfidence = 'high' | 'medium' | 'low';
+
 export type Locale = 'en' | 'ur';
 
 export interface AreaSummary {
@@ -19,6 +23,36 @@ export interface AreaSummary {
     latest_reported_at: string | null;
 }
 
+export interface SupplyEstimate {
+    status: EstimateStatus;
+    confidence: EstimateConfidence | null;
+    event_count: number;
+    min_events: number;
+    median_gap_hours: number | null;
+    variability: number | null;
+    latest_event_at: string | null;
+    latest_event_local: string | null;
+    window_start_at: string | null;
+    window_end_at: string | null;
+    window_start_local: string | null;
+    window_end_local: string | null;
+    display_range: string | null;
+    display_range_ur: string | null;
+    timezone: string;
+    is_overdue: boolean;
+    uses_demo_data: boolean;
+}
+
+export interface SupplyHistoryEvent {
+    started_at: string;
+    ended_at: string;
+    started_at_local: string;
+    display_date: string;
+    display_time: string;
+    device_count: number;
+    has_demo_reports: boolean;
+}
+
 export interface Area {
     id: number;
     name: string;
@@ -26,6 +60,8 @@ export interface Area {
     lat: number;
     lng: number;
     summary: AreaSummary;
+    estimate: SupplyEstimate | null;
+    history_14d: SupplyHistoryEvent[];
 }
 
 export interface SupplyReport {

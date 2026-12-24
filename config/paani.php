@@ -46,6 +46,31 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Next-Supply Estimate Settings
+    |--------------------------------------------------------------------------
+    |
+    | Thresholds used to detect supply events (using supply_window_hours,
+    | supply_min_distinct_devices, and supply_max_devices_per_ip), compute
+    | median-gap estimates, classify confidence from normalized MAD, and
+    | render predicted time ranges in Asia/Karachi.
+    |
+    */
+    'estimate' => [
+        'display_timezone' => env('PAANI_DISPLAY_TIMEZONE', 'Asia/Karachi'),
+        'lookback_days' => (int) env('PAANI_ESTIMATE_LOOKBACK_DAYS', 30),
+        'history_days' => (int) env('PAANI_ESTIMATE_HISTORY_DAYS', 14),
+        'min_events' => (int) env('PAANI_ESTIMATE_MIN_EVENTS', 4),
+        'high_confidence_max_variability' => (float) env('PAANI_ESTIMATE_HIGH_MAX_VARIABILITY', 0.15),
+        'medium_confidence_max_variability' => (float) env('PAANI_ESTIMATE_MEDIUM_MAX_VARIABILITY', 0.35),
+        'range_half_width_minutes' => [
+            'high' => (int) env('PAANI_ESTIMATE_HIGH_HALF_WIDTH_MINUTES', 60),
+            'medium' => (int) env('PAANI_ESTIMATE_MEDIUM_HALF_WIDTH_MINUTES', 120),
+            'low' => (int) env('PAANI_ESTIMATE_LOW_HALF_WIDTH_MINUTES', 240),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Trusted Proxies
     |--------------------------------------------------------------------------
     |
