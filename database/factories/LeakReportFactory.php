@@ -25,6 +25,7 @@ class LeakReportFactory extends Factory
             'lat' => fake()->randomFloat(7, 24.8000000, 25.0000000),
             'lng' => fake()->randomFloat(7, 66.9500000, 67.2000000),
             'device_hash' => hash('sha256', fake()->uuid()),
+            'ip_hash' => hash('sha256', 'ip:'.fake()->ipv4()),
         ];
     }
 

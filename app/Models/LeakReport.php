@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\CarbonImmutable;
 use Database\Factories\LeakReportFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,11 +18,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property float $lat
  * @property float $lng
  * @property string $device_hash
+ * @property string|null $ip_hash
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read LeakTicket $leakTicket
  */
-#[Fillable(['leak_ticket_id', 'photo_path', 'note', 'lat', 'lng', 'device_hash'])]
+#[Fillable(['leak_ticket_id', 'photo_path', 'note', 'lat', 'lng', 'device_hash', 'ip_hash'])]
+#[Hidden(['device_hash', 'ip_hash'])]
 class LeakReport extends Model
 {
     /** @use HasFactory<LeakReportFactory> */

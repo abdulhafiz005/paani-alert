@@ -28,6 +28,7 @@ class ReportLeak
         UploadedFile $photo,
         ?string $note,
         string $deviceHash,
+        string $ipHash,
     ): array {
         $encoded = $this->imageEncoder->encode($photo);
         $photoPath = 'leaks/'.$encoded['filename'];
@@ -41,7 +42,7 @@ class ReportLeak
 
         try {
             /** @var array{ticket: LeakTicket, report: LeakReport, clustered: bool} $result */
-            $result = DB::transaction(function () use ($lat, $lng, $photoPath, $note, $deviceHash, $radiusMeters, $box): array {
+            $result = DB::transaction(function () use ($lat, $lng, $photoPath, $note, $deviceHash, $ipHash, $radiusMeters, $box): array {
                 $candidates = LeakTicket::query()
                     ->whereIn('status', [LeakTicketStatus::Open, LeakTicketStatus::InProgress])
                     ->whereBetween('lat', [$box['min_lat'], $box['max_lat']])
@@ -85,6 +86,7 @@ class ReportLeak
                     'lat' => $lat,
                     'lng' => $lng,
                     'device_hash' => $deviceHash,
+                    'ip_hash' => $ipHash,
                 ]);
 
                 return [

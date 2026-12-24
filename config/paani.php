@@ -122,6 +122,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Leak Ticket Priority
+    |--------------------------------------------------------------------------
+    |
+    | Admin dashboard ranking for open and in-progress leak tickets:
+    | score = distinct reporting devices x device_weight + whole days open x
+    | day_weight. At most max_devices_per_ip devices from the same hashed IP
+    | network count, so one phone or one network cannot inflate a ticket.
+    |
+    */
+    'leak_priority' => [
+        'device_weight' => (float) env('PAANI_LEAK_PRIORITY_DEVICE_WEIGHT', 2.0),
+        'day_weight' => (float) env('PAANI_LEAK_PRIORITY_DAY_WEIGHT', 1.0),
+        'max_devices_per_ip' => (int) env('PAANI_LEAK_PRIORITY_MAX_DEVICES_PER_IP', 2),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Include Demo Reports By Default
     |--------------------------------------------------------------------------
     |

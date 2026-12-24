@@ -25,6 +25,7 @@ class LeakReportController extends Controller
             photo: $photo,
             note: $note,
             deviceHash: DeviceHash::fromRequest($request),
+            ipHash: DeviceHash::ipFromRequest($request),
         );
 
         return response()->json([

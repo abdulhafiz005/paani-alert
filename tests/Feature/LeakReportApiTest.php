@@ -3,6 +3,7 @@
 use App\Enums\LeakTicketStatus;
 use App\Models\LeakReport;
 use App\Models\LeakTicket;
+use App\Support\DeviceHash;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -244,4 +245,24 @@ test('rotating X-Device-Id cannot bypass the configurable IP-only leak rate limi
             'lng' => 67.0104,
         ])
         ->assertTooManyRequests();
+});
+
+test('stores an HMAC hash of the reporter IP on leak reports and never returns it', function () {
+    Storage::fake('public');
+
+    $response = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.77'])
+        ->withHeader('X-Device-Id', 'leak-ip-device')
+        ->postJson(route('api.leak-reports.store'), [
+            'photo' => UploadedFile::fake()->image('pipe-leak.jpg', 640, 480),
+            'lat' => 24.8607,
+            'lng' => 67.0104,
+        ])
+        ->assertCreated()
+        ->assertJsonMissingPath('data.report.ip_hash');
+
+    $report = LeakReport::firstOrFail();
+
+    expect($report->ip_hash)->toBe(DeviceHash::makeIp('203.0.113.77'))
+        ->and($report->ip_hash)->not->toContain('203.0.113.77')
+        ->and($response->getContent())->not->toContain($report->ip_hash);
 });

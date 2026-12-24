@@ -24,6 +24,7 @@ class LeakTicketFactory extends Factory
             'status' => LeakTicketStatus::Open,
             'report_count' => 1,
             'first_seen_at' => fake()->dateTimeBetween('-7 days', 'now'),
+            'is_demo' => false,
         ];
     }
 
@@ -34,6 +35,16 @@ class LeakTicketFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'status' => LeakTicketStatus::InProgress,
+        ]);
+    }
+
+    /**
+     * Indicate that the leak ticket is seeded demo data.
+     */
+    public function demo(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_demo' => true,
         ]);
     }
 

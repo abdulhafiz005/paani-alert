@@ -99,3 +99,36 @@ export interface LeakSubmissionResponse {
         report: LeakReport;
     };
 }
+
+export interface LeakPriorityBreakdown {
+    score: number;
+    distinct_devices: number;
+    device_weight: number;
+    device_points: number;
+    days_open: number;
+    day_weight: number;
+    day_points: number;
+}
+
+export interface LeakStatusChange {
+    from_status: LeakTicketStatus;
+    to_status: LeakTicketStatus;
+    changed_at: string;
+    changed_by: string | null;
+}
+
+export interface AdminLeakTicket extends LeakTicket {
+    is_demo: boolean;
+    last_status_change: LeakStatusChange | null;
+}
+
+export interface RankedLeakTicket extends AdminLeakTicket {
+    rank: number;
+    priority: LeakPriorityBreakdown;
+}
+
+export interface LeakPriorityWeights {
+    device_weight: number;
+    day_weight: number;
+    max_devices_per_ip: number;
+}

@@ -30,7 +30,7 @@ class DemoDataSeeder extends Seeder
             $this->seedSupplyEventHistory($areas, $now);
         }
 
-        if (! LeakReport::query()->where('device_hash', DeviceHash::make('demo-leak-0'))->exists()) {
+        if (! LeakTicket::query()->where('is_demo', true)->exists()) {
             $this->seedDemoLeaks();
         }
     }
@@ -158,6 +158,10 @@ class DemoDataSeeder extends Seeder
         }
     }
 
+    /**
+     * Seed demo leak tickets whose priority scores differ clearly at the default weights
+     * (2 per capped device + 1 per day open): about 18, 12, 8 and 6, plus one resolved.
+     */
     private function seedDemoLeaks(): void
     {
         $demoTickets = [
@@ -165,45 +169,74 @@ class DemoDataSeeder extends Seeder
                 'lat' => 24.9182,
                 'lng' => 67.0974,
                 'status' => LeakTicketStatus::Open,
-                'report_count' => 3,
-                'hours_ago' => 18,
+                'hours_ago' => 6 * 24 + 3,
                 'note' => 'Continuous flow flooding Block 13-D service lane.',
+                // 6 phones on 6 networks -> 6 devices.
+                'reports' => [['p1', 'n1'], ['p2', 'n2'], ['p3', 'n3'], ['p4', 'n4'], ['p5', 'n5'], ['p6', 'n6']],
+            ],
+            [
+                'lat' => 24.8790,
+                'lng' => 67.0630,
+                'status' => LeakTicketStatus::Open,
+                'hours_ago' => 10 * 24 + 5,
+                'note' => 'Slow but steady drip from valve chamber, unattended for days.',
+                // 1 phone -> 1 device, but open longest.
+                'reports' => [['p1', 'n1']],
             ],
             [
                 'lat' => 24.8611,
                 'lng' => 67.0110,
                 'status' => LeakTicketStatus::InProgress,
-                'report_count' => 2,
-                'hours_ago' => 36,
+                'hours_ago' => 2 * 24 + 4,
                 'note' => 'Main pipe joint leaking near bus stop.',
+                // 3 phones on 3 networks -> 3 devices.
+                'reports' => [['p1', 'n1'], ['p2', 'n2'], ['p3', 'n3']],
+            ],
+            [
+                'lat' => 24.9265,
+                'lng' => 67.0335,
+                'status' => LeakTicketStatus::Open,
+                'hours_ago' => 12,
+                'note' => 'Same phone reported 4 times; 3 more phones share one network.',
+                // p1 x4 (1 device) + p2..p4 on one shared network (capped to 2) -> 3 devices.
+                'reports' => [['p1', 'n1'], ['p1', 'n1'], ['p1', 'n1'], ['p1', 'n1'], ['p2', 'shared'], ['p3', 'shared'], ['p4', 'shared']],
             ],
             [
                 'lat' => 24.8142,
                 'lng' => 67.0305,
                 'status' => LeakTicketStatus::Resolved,
-                'report_count' => 1,
                 'hours_ago' => 72,
                 'note' => 'Valve leak repaired near Block 4 park.',
+                'reports' => [['p1', 'n1']],
             ],
         ];
 
         foreach ($demoTickets as $index => $data) {
+            $firstSeenAt = now()->toImmutable()->subHours($data['hours_ago']);
+
             $ticket = LeakTicket::query()->create([
                 'lat' => $data['lat'],
                 'lng' => $data['lng'],
                 'status' => $data['status'],
-                'report_count' => $data['report_count'],
-                'first_seen_at' => now()->subHours($data['hours_ago']),
+                'report_count' => count($data['reports']),
+                'first_seen_at' => $firstSeenAt,
+                'is_demo' => true,
             ]);
 
-            LeakReport::query()->create([
-                'leak_ticket_id' => $ticket->id,
-                'photo_path' => "leaks/demo-{$index}.jpg",
-                'note' => $data['note'],
-                'lat' => $data['lat'],
-                'lng' => $data['lng'],
-                'device_hash' => DeviceHash::make("demo-leak-{$index}"),
-            ]);
+            foreach ($data['reports'] as $position => [$phone, $network]) {
+                $report = new LeakReport([
+                    'leak_ticket_id' => $ticket->id,
+                    'photo_path' => "leaks/demo-{$index}.jpg",
+                    'note' => $position === 0 ? $data['note'] : null,
+                    'lat' => $data['lat'],
+                    'lng' => $data['lng'],
+                    'device_hash' => DeviceHash::make("demo-leak-{$index}-{$phone}"),
+                    'ip_hash' => DeviceHash::makeIp("demo-leak-{$index}-{$network}"),
+                ]);
+                $report->created_at = $firstSeenAt->addMinutes($position * 25);
+                $report->updated_at = $report->created_at;
+                $report->save();
+            }
         }
     }
 }
