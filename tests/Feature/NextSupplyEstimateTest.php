@@ -236,3 +236,131 @@ test('uses events up to 30 days for estimates while limiting history_14d to 14 d
         ->assertJsonPath('data.estimate.event_count', 4)
         ->assertJsonCount(2, 'data.history_14d');
 });
+
+test('counts one continuous supply lasting over 3 hours as a single event', function () {
+    $now = CarbonImmutable::parse('2026-12-25 12:00:00', 'UTC');
+    $this->travelTo($now);
+
+    $area = Area::factory()->create(['name' => 'ContinuousSupply']);
+    $start = $now->subHours(10);
+
+    // A "came" report every 30 minutes for 5 hours from distinct devices and IPs.
+    for ($i = 0; $i <= 10; $i++) {
+        SupplyReport::factory()->for($area)->came()->create([
+            'reported_at' => $start->addMinutes($i * 30),
+            'device_hash' => hash('sha256', "continuous-device-{$i}"),
+            'ip_hash' => hash('sha256', "ip:continuous-{$i}"),
+        ]);
+    }
+
+    $this->getJson(route('api.areas.show', $area))
+        ->assertOk()
+        ->assertJsonPath('data.estimate.event_count', 1)
+        ->assertJsonCount(1, 'data.history_14d')
+        ->assertJsonPath('data.history_14d.0.started_at', $start->toIso8601String())
+        ->assertJsonPath('data.history_14d.0.ended_at', $start->addHours(5)->toIso8601String())
+        ->assertJsonPath('data.history_14d.0.device_count', 11);
+});
+
+test('does not start a new event when the quiet gap is just under 6 hours', function () {
+    $now = CarbonImmutable::parse('2026-12-25 12:00:00', 'UTC');
+    $this->travelTo($now);
+
+    $area = Area::factory()->create(['name' => 'ShortQuietGap']);
+    $first = $now->subHours(20);
+    seedSupplyEvent($area, $first, 'short-a');
+
+    // Last qualifying report of the first event is at +40m. The next cluster's first report
+    // comes from one network alone; its second network qualifies 5h59m after +40m.
+    seedSupplyEvent($area, $first->addMinutes(40)->addHours(5)->addMinutes(39), 'short-b');
+
+    $this->getJson(route('api.areas.show', $area))
+        ->assertOk()
+        ->assertJsonPath('data.estimate.event_count', 1)
+        ->assertJsonCount(1, 'data.history_14d')
+        ->assertJsonPath('data.history_14d.0.started_at', $first->toIso8601String());
+});
+
+test('starts a new event when the quiet gap is just over 6 hours', function () {
+    $now = CarbonImmutable::parse('2026-12-25 12:00:00', 'UTC');
+    $this->travelTo($now);
+
+    $area = Area::factory()->create(['name' => 'LongQuietGap']);
+    $first = $now->subHours(20);
+    $second = $first->addMinutes(40)->addHours(5)->addMinutes(41);
+    seedSupplyEvent($area, $first, 'long-a');
+
+    // Last qualifying report of the first event is at +40m. The next cluster's first report
+    // comes from one network alone; its second network qualifies 6h01m after +40m.
+    seedSupplyEvent($area, $second, 'long-b');
+
+    $this->getJson(route('api.areas.show', $area))
+        ->assertOk()
+        ->assertJsonPath('data.estimate.event_count', 2)
+        ->assertJsonCount(2, 'data.history_14d')
+        ->assertJsonPath('data.history_14d.0.started_at', $second->toIso8601String())
+        ->assertJsonPath('data.history_14d.1.started_at', $first->toIso8601String());
+});
+
+test('one network reporting hourly neither keeps an event open nor blocks a new one', function () {
+    $now = CarbonImmutable::parse('2026-12-25 12:00:00', 'UTC');
+    $this->travelTo($now);
+
+    $area = Area::factory()->create(['name' => 'SingleNetwork']);
+    $first = $now->subHours(20);
+    $singleNetworkIp = hash('sha256', 'ip:single-network');
+    seedSupplyEvent($area, $first, 'single-a');
+
+    // One network (rotating devices) reports "came" every hour from +2h to +14h. Only its
+    // +2h and +3h reports share a trailing 3h window with the first event's other networks.
+    for ($hour = 2; $hour <= 14; $hour++) {
+        SupplyReport::factory()->for($area)->came()->create([
+            'reported_at' => $first->addHours($hour),
+            'device_hash' => hash('sha256', "single-network-device-{$hour}"),
+            'ip_hash' => $singleNetworkIp,
+        ]);
+    }
+
+    $this->getJson(route('api.areas.show', $area))
+        ->assertOk()
+        ->assertJsonPath('data.estimate.event_count', 1)
+        ->assertJsonPath('data.history_14d.0.started_at', $first->toIso8601String())
+        ->assertJsonPath('data.history_14d.0.ended_at', $first->addHours(3)->toIso8601String());
+
+    // A real supply from three other networks at +12h becomes its own event.
+    seedSupplyEvent($area, $first->addHours(12), 'single-b');
+
+    $this->getJson(route('api.areas.show', $area))
+        ->assertOk()
+        ->assertJsonPath('data.estimate.event_count', 2)
+        ->assertJsonCount(2, 'data.history_14d')
+        ->assertJsonPath('data.history_14d.1.started_at', $first->toIso8601String())
+        ->assertJsonPath('data.history_14d.1.ended_at', $first->addHours(3)->toIso8601String());
+});
+
+test('two networks reporting through a continuous supply keep it as one event', function () {
+    $now = CarbonImmutable::parse('2026-12-25 12:00:00', 'UTC');
+    $this->travelTo($now);
+
+    $area = Area::factory()->create(['name' => 'TwoNetworks']);
+    $first = $now->subHours(20);
+    seedSupplyEvent($area, $first, 'two-a');
+
+    // Two networks alternate hourly reports from +2h to +12h, well past the 6h quiet gap.
+    for ($hour = 2; $hour <= 12; $hour++) {
+        $network = $hour % 2;
+        SupplyReport::factory()->for($area)->came()->create([
+            'reported_at' => $first->addHours($hour),
+            'device_hash' => hash('sha256', "two-network-device-{$network}"),
+            'ip_hash' => hash('sha256', "ip:two-network-{$network}"),
+        ]);
+    }
+
+    $this->getJson(route('api.areas.show', $area))
+        ->assertOk()
+        ->assertJsonPath('data.estimate.event_count', 1)
+        ->assertJsonCount(1, 'data.history_14d')
+        ->assertJsonPath('data.history_14d.0.started_at', $first->toIso8601String())
+        ->assertJsonPath('data.history_14d.0.ended_at', $first->addHours(12)->toIso8601String())
+        ->assertJsonPath('data.history_14d.0.device_count', 5);
+});

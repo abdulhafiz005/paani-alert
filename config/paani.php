@@ -54,8 +54,20 @@ return [
     | median-gap estimates, classify confidence from normalized MAD, and
     | render predicted time ranges in Asia/Karachi.
     |
+    | event_quiet_gap_hours: once an event is confirmed, later "came" reports
+    | keep extending it until the area goes this long without a qualifying
+    | one. Only then may a new event start, so one long supply is never
+    | counted twice.
+    |
+    | event_extension_min_distinct_ips: a "came" report qualifies to extend an
+    | event only when at least this many distinct IP hashes reported "came"
+    | for the area within the supply_window_hours ending at that report, so
+    | a single network cannot keep an event open.
+    |
     */
     'estimate' => [
+        'event_quiet_gap_hours' => (int) env('PAANI_ESTIMATE_EVENT_QUIET_GAP_HOURS', 6),
+        'event_extension_min_distinct_ips' => (int) env('PAANI_ESTIMATE_EVENT_EXTENSION_MIN_DISTINCT_IPS', 2),
         'display_timezone' => env('PAANI_DISPLAY_TIMEZONE', 'Asia/Karachi'),
         'lookback_days' => (int) env('PAANI_ESTIMATE_LOOKBACK_DAYS', 30),
         'history_days' => (int) env('PAANI_ESTIMATE_HISTORY_DAYS', 14),

@@ -29,6 +29,8 @@ class NextSupplyEstimate
         $minDistinctDevices = max(1, (int) config('paani.supply_min_distinct_devices', 3));
         $maxPerIp = max(1, (int) config('paani.supply_max_devices_per_ip', 2));
         $minEvents = max(2, (int) config('paani.estimate.min_events', 4));
+        $quietGapHours = max(1, (int) config('paani.estimate.event_quiet_gap_hours', 6));
+        $minExtensionIps = max(1, (int) config('paani.estimate.event_extension_min_distinct_ips', 2));
         $displayTimezone = (string) config('paani.estimate.display_timezone', 'Asia/Karachi');
 
         $now = now()->toImmutable();
@@ -51,7 +53,7 @@ class NextSupplyEstimate
         foreach ($areas as $area) {
             /** @var Collection<int, SupplyReport> $reports */
             $reports = $reportsByArea->get($area->id, new Collection);
-            $events = $this->detectEvents(array_values($reports->all()), $windowHours, $minDistinctDevices, $maxPerIp);
+            $events = $this->detectEvents(array_values($reports->all()), $windowHours, $minDistinctDevices, $maxPerIp, $quietGapHours, $minExtensionIps);
 
             $results[$area->id] = [
                 'estimate' => $this->buildEstimate(
@@ -71,8 +73,12 @@ class NextSupplyEstimate
      * Group chronological "came" reports into non-overlapping supply events.
      *
      * Each event requires at least $minDistinctDevices distinct devices (capped per IP hash)
-     * inside $windowHours. Consumed reports in a confirmed event window are skipped so no
-     * report is ever counted twice.
+     * inside $windowHours. Once confirmed, a later report extends the event only when at
+     * least $minExtensionIps distinct IP hashes reported inside the $windowHours ending at it,
+     * so a single network cannot keep an event open. The event closes once $quietGapHours pass
+     * after its last qualifying report. Non-qualifying reports seen meanwhile join the event if
+     * a qualifying report follows; otherwise detection resumes from the first of them, so they
+     * can still confirm the next event. Absorbed reports are never counted twice.
      *
      * @param  list<SupplyReport>  $reports
      * @return list<array{started_at: CarbonImmutable, ended_at: CarbonImmutable, device_count: int, has_demo: bool}>
@@ -82,7 +88,10 @@ class NextSupplyEstimate
         int $windowHours,
         int $minDistinctDevices,
         int $maxPerIp,
+        int $quietGapHours,
+        int $minExtensionIps,
     ): array {
+        $quietGapSeconds = $quietGapHours * 3600;
         $events = [];
         $count = count($reports);
         $index = 0;
@@ -102,11 +111,32 @@ class NextSupplyEstimate
             $cappedDevices = DeviceIpCap::apply($windowReports, $maxPerIp);
 
             if (count($cappedDevices) >= $minDistinctDevices) {
-                $lastReport = $windowReports[count($windowReports) - 1];
+                $eventReports = $windowReports;
+                $lastReportedAt = $eventReports[count($eventReports) - 1]->reported_at->toImmutable();
+                $pendingReports = [];
+                $firstPendingIndex = null;
+
+                while (
+                    $cursor < $count
+                    && $lastReportedAt->diffInSeconds($reports[$cursor]->reported_at) < $quietGapSeconds
+                ) {
+                    if ($this->hasDistinctIpsInTrailingWindow($reports, $cursor, $windowHours, $minExtensionIps)) {
+                        array_push($eventReports, ...$pendingReports, ...[$reports[$cursor]]);
+                        $pendingReports = [];
+                        $firstPendingIndex = null;
+                        $lastReportedAt = $reports[$cursor]->reported_at->toImmutable();
+                    } else {
+                        $pendingReports[] = $reports[$cursor];
+                        $firstPendingIndex ??= $cursor;
+                    }
+
+                    $cursor++;
+                }
+
                 $hasDemo = false;
 
-                foreach ($windowReports as $windowReport) {
-                    if ($windowReport->is_demo) {
+                foreach ($eventReports as $eventReport) {
+                    if ($eventReport->is_demo) {
                         $hasDemo = true;
                         break;
                     }
@@ -114,12 +144,12 @@ class NextSupplyEstimate
 
                 $events[] = [
                     'started_at' => $anchor,
-                    'ended_at' => $lastReport->reported_at->toImmutable(),
-                    'device_count' => count($cappedDevices),
+                    'ended_at' => $lastReportedAt,
+                    'device_count' => count(DeviceIpCap::apply($eventReports, $maxPerIp)),
                     'has_demo' => $hasDemo,
                 ];
 
-                $index = $cursor;
+                $index = $firstPendingIndex ?? $cursor;
 
                 continue;
             }
@@ -128,6 +158,34 @@ class NextSupplyEstimate
         }
 
         return $events;
+    }
+
+    /**
+     * Determine whether at least $minDistinctIps IP hashes reported within the $windowHours
+     * ending at the report at $position (inclusive), using only reports up to that position.
+     *
+     * @param  list<SupplyReport>  $reports
+     */
+    private function hasDistinctIpsInTrailingWindow(
+        array $reports,
+        int $position,
+        int $windowHours,
+        int $minDistinctIps,
+    ): bool {
+        $windowStart = $reports[$position]->reported_at->toImmutable()->subHours($windowHours);
+
+        /** @var array<string, true> $ipKeys */
+        $ipKeys = [];
+
+        for ($i = $position; $i >= 0 && $reports[$i]->reported_at->greaterThanOrEqualTo($windowStart); $i--) {
+            $ipKeys[$reports[$i]->ip_hash ?? 'legacy:'.$reports[$i]->device_hash] = true;
+
+            if (count($ipKeys) >= $minDistinctIps) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

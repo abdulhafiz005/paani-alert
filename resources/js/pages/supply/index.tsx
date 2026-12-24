@@ -374,7 +374,8 @@ function SupplyContent({
                                                     : 'Demo data'}
                                             </span>
                                         )}
-                                        {selectedArea.estimate.confidence && (
+                                        {!selectedArea.estimate.is_overdue &&
+                                            selectedArea.estimate.confidence && (
                                             <span
                                                 className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${CONFIDENCE_META[selectedArea.estimate.confidence].badgeClass}`}
                                             >
