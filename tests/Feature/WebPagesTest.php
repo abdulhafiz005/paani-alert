@@ -7,9 +7,9 @@ use App\Models\LeakTicket;
 use App\Models\SupplyReport;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('home page renders supply index with areas and summary props', function () {
+test('home page renders supply index with 3-hour rules and demo badge flags', function () {
     $area = Area::factory()->create(['name' => 'Clifton']);
-    SupplyReport::factory()->for($area)->came()->create(['reported_at' => now()->subHour()]);
+    SupplyReport::factory()->for($area)->demo()->came()->create(['reported_at' => now()->subHour()]);
 
     $this->get(route('home'))
         ->assertOk()
@@ -18,11 +18,17 @@ test('home page renders supply index with areas and summary props', function () 
             ->has('areas', 1)
             ->where('areas.0.name', 'Clifton')
             ->where('areas.0.summary.came_count', 1)
+            ->where('areas.0.summary.distinct_device_count', 1)
+            ->where('areas.0.summary.has_demo_reports', true)
+            ->where('areas.0.summary.signal', 'not_enough_reports')
             ->where('includeDemo', true)
+            ->where('windowHours', 3)
+            ->where('cooldownMinutes', 60)
+            ->where('minDistinctDevices', 3)
         );
 });
 
-test('home page respects include_demo=0 query parameter', function () {
+test('home page respects include_demo=0 query parameter and clears demo flag', function () {
     $area = Area::factory()->create(['name' => 'PECHS']);
     SupplyReport::factory()->for($area)->demo()->came()->create(['reported_at' => now()->subHour()]);
 
@@ -32,6 +38,8 @@ test('home page respects include_demo=0 query parameter', function () {
             ->component('supply/index')
             ->where('includeDemo', false)
             ->where('areas.0.summary.total_count', 0)
+            ->where('areas.0.summary.has_demo_reports', false)
+            ->where('areas.0.summary.signal', 'not_enough_reports')
         );
 });
 

@@ -37,38 +37,48 @@ export const SIGNAL_META: Record<
     SupplySignal,
     {
         label: Record<Locale, string>;
+        shortLabel: Record<Locale, string>;
         badgeClass: string;
         dotClass: string;
         barClass: string;
+        markerColor: string;
     }
 > = {
     flowing: {
         label: { en: 'Water flowing', ur: 'پانی آ رہا ہے' },
+        shortLabel: { en: 'Flowing', ur: 'آ رہا ہے' },
         badgeClass:
             'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:ring-emerald-800',
         dotClass: 'bg-emerald-500',
         barClass: 'bg-emerald-500',
+        markerColor: '#059669',
     },
     dry: {
         label: { en: 'No water', ur: 'پانی نہیں ہے' },
+        shortLabel: { en: 'No water', ur: 'نہیں ہے' },
         badgeClass:
             'bg-rose-50 text-rose-800 ring-1 ring-rose-200 dark:bg-rose-950/60 dark:text-rose-200 dark:ring-rose-800',
         dotClass: 'bg-rose-500',
         barClass: 'bg-rose-500',
+        markerColor: '#e11d48',
     },
     mixed: {
-        label: { en: 'Mixed reports', ur: 'ملی جلی رپورٹس' },
+        label: { en: 'Mixed', ur: 'ملی جلی' },
+        shortLabel: { en: 'Mixed', ur: 'ملی جلی' },
         badgeClass:
             'bg-amber-50 text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:ring-amber-800',
         dotClass: 'bg-amber-500',
         barClass: 'bg-amber-500',
+        markerColor: '#d97706',
     },
-    no_data: {
-        label: { en: 'Needs report', ur: 'رپورٹ درکار' },
+    not_enough_reports: {
+        label: { en: 'Not enough reports', ur: 'ناکافی رپورٹس' },
+        shortLabel: { en: 'Not enough', ur: 'ناکافی' },
         badgeClass:
             'bg-slate-100 text-slate-600 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
         dotClass: 'bg-slate-400',
         barClass: 'bg-slate-300',
+        markerColor: '#64748b',
     },
 };
 

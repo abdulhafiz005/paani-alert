@@ -6,14 +6,19 @@ use App\Enums\LeakTicketStatus;
 use App\Models\LeakReport;
 use App\Models\LeakTicket;
 use App\Support\GeoDistance;
+use App\Support\SanitizedImageEncoder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class ReportLeak
 {
+    public function __construct(
+        private SanitizedImageEncoder $imageEncoder = new SanitizedImageEncoder,
+    ) {}
+
     /**
-     * Store a leak report photo and cluster it into a nearby active ticket when one exists.
+     * Store a sanitized leak report photo and cluster it into a nearby active ticket when one exists.
      *
      * @return array{ticket: LeakTicket, report: LeakReport, clustered: bool}
      */
@@ -24,9 +29,10 @@ class ReportLeak
         ?string $note,
         string $deviceHash,
     ): array {
-        $photoPath = $photo->store('leaks', 'public');
+        $encoded = $this->imageEncoder->encode($photo);
+        $photoPath = 'leaks/'.$encoded['filename'];
 
-        if ($photoPath === false) {
+        if (! Storage::disk('public')->put($photoPath, $encoded['contents'])) {
             throw new \RuntimeException('Failed to store leak photo.');
         }
 

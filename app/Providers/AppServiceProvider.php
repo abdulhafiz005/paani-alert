@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Support\DeviceHash;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,37 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureTrustedProxies();
         $this->configureRateLimiting();
+    }
+
+    /**
+     * Configure trusted proxies from config so real client IPs resolve behind load balancers.
+     */
+    protected function configureTrustedProxies(): void
+    {
+        $trustedProxies = config('paani.trusted_proxies');
+
+        if (! is_string($trustedProxies) || trim($trustedProxies) === '') {
+            return;
+        }
+
+        $proxies = trim($trustedProxies) === '*'
+            ? '*'
+            : array_values(array_filter(array_map('trim', explode(',', $trustedProxies))));
+
+        if ($proxies === []) {
+            return;
+        }
+
+        TrustProxies::at($proxies);
+        TrustProxies::withHeaders(
+            Request::HEADER_X_FORWARDED_FOR
+            | Request::HEADER_X_FORWARDED_HOST
+            | Request::HEADER_X_FORWARDED_PORT
+            | Request::HEADER_X_FORWARDED_PROTO
+            | Request::HEADER_X_FORWARDED_AWS_ELB,
+        );
     }
 
     /**
@@ -36,11 +67,29 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function configureRateLimiting(): void
     {
-        RateLimiter::for('supply-reports', fn (Request $request): Limit => Limit::perMinute(10)
-            ->by(DeviceHash::fromRequest($request).'|'.($request->ip() ?? 'unknown')));
+        RateLimiter::for('supply-reports', function (Request $request): array {
+            $ip = $request->ip() ?? 'unknown';
+            $deviceHash = DeviceHash::fromRequest($request);
+            $deviceLimit = max(1, (int) config('paani.rate_limits.supply_per_device_per_minute', 10));
+            $ipLimit = max(1, (int) config('paani.rate_limits.supply_per_ip_per_minute', 60));
 
-        RateLimiter::for('leak-reports', fn (Request $request): Limit => Limit::perMinute(5)
-            ->by(DeviceHash::fromRequest($request).'|'.($request->ip() ?? 'unknown')));
+            return [
+                Limit::perMinute($deviceLimit)->by('supply:device:'.$deviceHash.'|'.$ip),
+                Limit::perMinute($ipLimit)->by('supply:ip:'.$ip),
+            ];
+        });
+
+        RateLimiter::for('leak-reports', function (Request $request): array {
+            $ip = $request->ip() ?? 'unknown';
+            $deviceHash = DeviceHash::fromRequest($request);
+            $deviceLimit = max(1, (int) config('paani.rate_limits.leak_per_device_per_minute', 5));
+            $ipLimit = max(1, (int) config('paani.rate_limits.leak_per_ip_per_minute', 20));
+
+            return [
+                Limit::perMinute($deviceLimit)->by('leak:device:'.$deviceHash.'|'.$ip),
+                Limit::perMinute($ipLimit)->by('leak:ip:'.$ip),
+            ];
+        });
     }
 
     /**

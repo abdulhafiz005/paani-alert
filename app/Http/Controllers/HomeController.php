@@ -19,8 +19,9 @@ class HomeController extends Controller
         return Inertia::render('supply/index', [
             'areas' => AreaResource::collection($summary->get($includeDemo))->resolve($request),
             'includeDemo' => $includeDemo,
-            'windowHours' => (int) config('paani.supply_window_hours', 24),
-            'cooldownMinutes' => (int) config('paani.supply_cooldown_minutes', 15),
+            'windowHours' => (int) config('paani.supply_window_hours', 3),
+            'cooldownMinutes' => (int) config('paani.supply_cooldown_minutes', 60),
+            'minDistinctDevices' => (int) config('paani.supply_min_distinct_devices', 3),
         ]);
     }
 }

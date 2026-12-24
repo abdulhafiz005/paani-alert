@@ -18,8 +18,9 @@ class SupplyReportController extends Controller
         $area = Area::query()->findOrFail($request->integer('area_id'));
         $status = SupplyStatus::from($request->string('status')->toString());
         $deviceHash = DeviceHash::fromRequest($request);
+        $ipHash = DeviceHash::ipFromRequest($request);
 
-        $report = $action->handle($area, $status, $deviceHash);
+        $report = $action->handle($area, $status, $deviceHash, $ipHash);
 
         return (new SupplyReportResource($report))
             ->response()

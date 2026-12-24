@@ -24,6 +24,7 @@ class SupplyReportFactory extends Factory
             'status' => fake()->randomElement(SupplyStatus::cases()),
             'reported_at' => fake()->dateTimeBetween('-7 days', 'now'),
             'device_hash' => hash('sha256', fake()->uuid()),
+            'ip_hash' => hash('sha256', 'ip:'.fake()->unique()->ipv4()),
             'is_demo' => false,
         ];
     }

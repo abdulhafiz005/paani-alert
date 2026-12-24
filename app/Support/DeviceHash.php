@@ -30,10 +30,26 @@ class DeviceHash
     }
 
     /**
+     * Derive a privacy-preserving 64-character HMAC-SHA256 hash of the client IP address.
+     */
+    public static function ipFromRequest(Request $request): string
+    {
+        return self::makeIp($request->ip() ?? 'unknown');
+    }
+
+    /**
      * Hash a raw device identifier using the application key.
      */
     public static function make(string $identifier): string
     {
         return hash_hmac('sha256', $identifier, (string) config('app.key'));
+    }
+
+    /**
+     * Hash a raw IP address with a domain prefix so it cannot collide with device hashes.
+     */
+    public static function makeIp(string $ip): string
+    {
+        return hash_hmac('sha256', 'ip:'.trim($ip), (string) config('app.key'));
     }
 }

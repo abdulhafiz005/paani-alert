@@ -14,9 +14,9 @@ class RecordSupplyReport
      *
      * @throws ValidationException
      */
-    public function handle(Area $area, SupplyStatus $status, string $deviceHash): SupplyReport
+    public function handle(Area $area, SupplyStatus $status, string $deviceHash, string $ipHash): SupplyReport
     {
-        $cooldownMinutes = max(1, (int) config('paani.supply_cooldown_minutes', 15));
+        $cooldownMinutes = max(1, (int) config('paani.supply_cooldown_minutes', 60));
         $cutoff = now()->subMinutes($cooldownMinutes);
 
         $recentlyReported = SupplyReport::query()
@@ -37,6 +37,7 @@ class RecordSupplyReport
             'status' => $status,
             'reported_at' => now(),
             'device_hash' => $deviceHash,
+            'ip_hash' => $ipHash,
             'is_demo' => false,
         ]);
 

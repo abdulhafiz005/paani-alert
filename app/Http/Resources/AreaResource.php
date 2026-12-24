@@ -22,6 +22,10 @@ class AreaResource extends JsonResource
     {
         $cameCount = (int) ($this->getAttribute('came_count') ?? 0);
         $noneCount = (int) ($this->getAttribute('none_count') ?? 0);
+        $effectiveCameCount = (int) ($this->getAttribute('effective_came_count') ?? $cameCount);
+        $effectiveNoneCount = (int) ($this->getAttribute('effective_none_count') ?? $noneCount);
+        $demoCount = (int) ($this->getAttribute('demo_count') ?? 0);
+        $distinctDeviceCount = (int) ($this->getAttribute('distinct_device_count') ?? 0);
         $latestStatus = $this->getAttribute('latest_status');
         $latestReportedAt = $this->getAttribute('latest_reported_at');
 
@@ -35,7 +39,11 @@ class AreaResource extends JsonResource
                 'came_count' => $cameCount,
                 'none_count' => $noneCount,
                 'total_count' => $cameCount + $noneCount,
-                'signal' => AreaSupplySummary::signalFor($cameCount, $noneCount),
+                'effective_came_count' => $effectiveCameCount,
+                'effective_none_count' => $effectiveNoneCount,
+                'distinct_device_count' => $distinctDeviceCount,
+                'has_demo_reports' => $demoCount > 0,
+                'signal' => AreaSupplySummary::signalFor($effectiveCameCount, $effectiveNoneCount, $distinctDeviceCount),
                 'latest_status' => is_string($latestStatus) ? $latestStatus : null,
                 'latest_reported_at' => is_string($latestReportedAt)
                     ? CarbonImmutable::parse($latestReportedAt)->toIso8601String()

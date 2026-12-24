@@ -7,7 +7,7 @@ test('all data layer tables have the expected columns', function (string $table,
         ->and(Schema::hasColumns($table, $columns))->toBeTrue();
 })->with([
     'areas' => ['areas', ['id', 'name', 'name_ur', 'lat', 'lng', 'created_at', 'updated_at']],
-    'supply_reports' => ['supply_reports', ['id', 'area_id', 'status', 'reported_at', 'device_hash', 'is_demo', 'created_at', 'updated_at']],
+    'supply_reports' => ['supply_reports', ['id', 'area_id', 'status', 'reported_at', 'device_hash', 'ip_hash', 'is_demo', 'created_at', 'updated_at']],
     'leak_tickets' => ['leak_tickets', ['id', 'lat', 'lng', 'status', 'report_count', 'first_seen_at', 'created_at', 'updated_at']],
     'leak_reports' => ['leak_reports', ['id', 'leak_ticket_id', 'photo_path', 'note', 'lat', 'lng', 'device_hash', 'created_at', 'updated_at']],
 ]);
@@ -21,6 +21,7 @@ test('tables define the expected unique and composite indexes', function () {
     expect($areaIndexes->firstWhere('columns', ['name'])['unique'] ?? false)->toBeTrue()
         ->and($supplyIndexes)->toContain(['area_id', 'reported_at'])
         ->and($supplyIndexes)->toContain(['area_id', 'device_hash', 'reported_at'])
+        ->and($supplyIndexes)->toContain(['area_id', 'ip_hash', 'reported_at'])
         ->and($supplyIndexes)->toContain(['is_demo', 'reported_at'])
         ->and($ticketIndexes)->toContain(['status', 'first_seen_at'])
         ->and($ticketIndexes)->toContain(['lat', 'lng'])

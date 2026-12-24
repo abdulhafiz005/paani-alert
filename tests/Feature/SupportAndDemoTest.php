@@ -29,8 +29,29 @@ test('geo distance accurately measures nearby and distant Karachi coordinates', 
         ->and($far)->toBeGreaterThan(12000.0)->toBeLessThan(15000.0);
 });
 
-test('demo data seeder populates areas, demo supply reports, and leak tickets idempotently', function () {
+test('demo data seeder populates all four live area statuses, 30-day irregular history, and is idempotent', function () {
     $this->seed(DemoDataSeeder::class);
+
+    $response = $this->getJson(route('api.areas.index', ['include_demo' => 1]))->assertOk();
+    $signals = collect($response->json('data'))->pluck('summary.signal')->unique()->values()->all();
+
+    expect($signals)->toEqualCanonicalizing(['flowing', 'dry', 'mixed', 'not_enough_reports']);
+
+    $clifton = Area::query()->where('name', 'Clifton')->firstOrFail();
+    $history = SupplyReport::query()
+        ->whereBelongsTo($clifton)
+        ->orderBy('reported_at')
+        ->pluck('reported_at');
+
+    $gapsMinutes = [];
+    for ($i = 1; $i < $history->count(); $i++) {
+        $gapsMinutes[] = (int) round($history[$i - 1]->diffInMinutes($history[$i]));
+    }
+
+    expect($history->first()->lte(now()->subDays(28)))->toBeTrue()
+        ->and(count(array_unique($gapsMinutes)))->toBeGreaterThan(3)
+        ->and(SupplyReport::where('is_demo', false)->count())->toBe(0);
+
     $supplyCount = SupplyReport::count();
     $ticketCount = LeakTicket::count();
     $reportCount = LeakReport::count();
@@ -39,8 +60,6 @@ test('demo data seeder populates areas, demo supply reports, and leak tickets id
 
     $this->assertDatabaseCount('areas', 12);
     expect(SupplyReport::count())->toBe($supplyCount)
-        ->and(SupplyReport::where('is_demo', false)->count())->toBe(0)
         ->and(LeakTicket::count())->toBe($ticketCount)
-        ->and(LeakReport::count())->toBe($reportCount)
-        ->and(Area::count())->toBe(12);
+        ->and(LeakReport::count())->toBe($reportCount);
 });

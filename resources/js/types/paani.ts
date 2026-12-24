@@ -1,6 +1,6 @@
 export type SupplyStatus = 'came' | 'none';
 
-export type SupplySignal = 'flowing' | 'dry' | 'mixed' | 'no_data';
+export type SupplySignal = 'flowing' | 'dry' | 'mixed' | 'not_enough_reports';
 
 export type LeakTicketStatus = 'open' | 'in_progress' | 'resolved';
 
@@ -10,6 +10,10 @@ export interface AreaSummary {
     came_count: number;
     none_count: number;
     total_count: number;
+    effective_came_count: number;
+    effective_none_count: number;
+    distinct_device_count: number;
+    has_demo_reports: boolean;
     signal: SupplySignal;
     latest_status: SupplyStatus | null;
     latest_reported_at: string | null;
