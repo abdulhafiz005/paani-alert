@@ -10,7 +10,7 @@ export default function Login() {
                 <div className="space-y-1 text-center">
                     <Link
                         href={home.url()}
-                        className="text-sm font-semibold text-paani-600 hover:underline"
+                        className="inline-flex min-h-11 items-center text-sm font-semibold text-paani-600 hover:underline"
                     >
                         ← Paani Alert
                     </Link>

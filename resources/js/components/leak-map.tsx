@@ -39,7 +39,8 @@ export default function LeakMap({
 
     return (
         <div
-            className={`overflow-hidden rounded-2xl border border-slate-200 shadow-xs dark:border-slate-800 ${heightClass}`}
+            dir="ltr"
+            className={`isolate overflow-hidden rounded-2xl border border-slate-200 shadow-xs dark:border-slate-800 ${heightClass}`}
         >
             <MapContainer
                 center={center}
@@ -68,7 +69,10 @@ export default function LeakMap({
                             }}
                         >
                             <Popup>
-                                <div className="min-w-[160px] space-y-1.5 text-slate-900">
+                                <div
+                                    dir={locale === 'ur' ? 'rtl' : 'ltr'}
+                                    className="min-w-[160px] space-y-1.5 text-slate-900"
+                                >
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="text-xs font-semibold tracking-wide uppercase">
                                             {meta.label[locale]}

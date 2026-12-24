@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import LeakMap from '@/components/leak-map';
+import LeakPhoto from '@/components/leak-photo';
 import PaaniLayout, { useLocale } from '@/layouts/paani-layout';
 import { LEAK_STATUS_META, formatRelativeTime } from '@/lib/paani';
 import { index as leaksIndex } from '@/routes/leaks';
@@ -18,7 +19,7 @@ function LeakShowContent({ ticket }: LeakShowProps) {
         <div className="space-y-5">
             <Link
                 href={leaksIndex.url()}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             >
                 {locale === 'ur'
                     ? '→ تمام لیکجز پر واپس'
@@ -40,7 +41,10 @@ function LeakShowContent({ ticket }: LeakShowProps) {
                         </span>
                     </div>
                     <p className="text-sm text-slate-500 dark:text-slate-400">
-                        {ticket.lat.toFixed(5)}, {ticket.lng.toFixed(5)} ·{' '}
+                        <span dir="ltr">
+                            {ticket.lat.toFixed(5)}, {ticket.lng.toFixed(5)}
+                        </span>{' '}
+                        ·{' '}
                         {formatRelativeTime(ticket.first_seen_at, locale)}
                     </p>
                 </div>
@@ -91,13 +95,21 @@ function LeakShowContent({ ticket }: LeakShowProps) {
                                 key={report.id}
                                 className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
                             >
-                                <img
+                                <LeakPhoto
                                     src={report.photo_url}
-                                    alt={`Report #${report.id}`}
-                                    className="h-60 w-full bg-slate-100 object-cover dark:bg-slate-800"
+                                    alt={
+                                        locale === 'ur'
+                                            ? `رپورٹ #${report.id}`
+                                            : `Report #${report.id}`
+                                    }
+                                    locale={locale}
+                                    className="h-60 w-full"
                                 />
                                 <div className="space-y-1 p-4">
-                                    <p className="text-sm text-slate-800 dark:text-slate-200">
+                                    <p
+                                        dir="auto"
+                                        className="text-start text-sm text-slate-800 dark:text-slate-200"
+                                    >
                                         {report.note ??
                                             (locale === 'ur'
                                                 ? 'کوئی نوٹ نہیں لکھا گیا۔'

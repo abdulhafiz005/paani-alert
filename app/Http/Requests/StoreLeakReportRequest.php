@@ -39,6 +39,8 @@ class StoreLeakReportRequest extends FormRequest
     {
         return [
             'photo.required' => 'Please attach a photo of the leak.',
+            'photo.uploaded' => 'The photo could not be uploaded. It may be too large; please choose a photo under 5 MB.',
+            'photo.max' => 'The photo must be 5 MB or smaller.',
             'lat.between' => 'Location must be within Karachi.',
             'lng.between' => 'Location must be within Karachi.',
         ];

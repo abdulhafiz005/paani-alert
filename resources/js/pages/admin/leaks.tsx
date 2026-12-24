@@ -100,7 +100,7 @@ function StatusControls({
                         disabled={isCurrent || pendingTicketId !== null}
                         aria-pressed={isCurrent}
                         onClick={() => onChange(ticket, status)}
-                        className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed ${
+                        className={`min-h-11 rounded-lg px-3 text-xs font-semibold transition disabled:cursor-not-allowed ${
                             isCurrent
                                 ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
                                 : 'border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800'
@@ -160,7 +160,7 @@ export default function AdminLeaks({
                         href={logout.url()}
                         method="post"
                         as="button"
-                        className="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        className="min-h-11 shrink-0 rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                     >
                         Log out
                     </Link>
@@ -208,7 +208,7 @@ export default function AdminLeaks({
                                                         href={leaksShow.url(
                                                             ticket.id,
                                                         )}
-                                                        className="font-semibold text-slate-900 hover:underline dark:text-white"
+                                                        className="inline-flex min-h-11 items-center font-semibold text-slate-900 hover:underline dark:text-white"
                                                     >
                                                         Ticket #{ticket.id}
                                                     </Link>
@@ -325,7 +325,7 @@ export default function AdminLeaks({
                                         <div className="flex flex-wrap items-center gap-1.5">
                                             <Link
                                                 href={leaksShow.url(ticket.id)}
-                                                className="text-sm font-semibold text-slate-900 hover:underline dark:text-white"
+                                                className="inline-flex min-h-11 items-center text-sm font-semibold text-slate-900 hover:underline dark:text-white"
                                             >
                                                 Ticket #{ticket.id}
                                             </Link>

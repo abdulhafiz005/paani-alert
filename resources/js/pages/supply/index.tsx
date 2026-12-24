@@ -1,10 +1,17 @@
 import { Head, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { store as supplyReportsStore } from '@/actions/App/Http/Controllers/Api/SupplyReportController';
 import AreaSupplyMap from '@/components/area-supply-map';
 import PaaniLayout, { useLocale } from '@/layouts/paani-layout';
 import { getCsrfToken, getDeviceId } from '@/lib/device';
-import { CONFIDENCE_META, SIGNAL_META, formatRelativeTime } from '@/lib/paani';
+import {
+    CONFIDENCE_META,
+    SIGNAL_META,
+    formatKarachiDate,
+    formatKarachiRange,
+    formatKarachiTime,
+    formatRelativeTime,
+} from '@/lib/paani';
 import { home } from '@/routes';
 import type { Area, SupplyStatus } from '@/types/paani';
 
@@ -35,6 +42,23 @@ function SupplyContent({
     const [feedbackByArea, setFeedbackByArea] = useState<
         Record<number, AreaFeedback>
     >({});
+    const inFlightAreaIds = useRef(new Set<number>());
+    const selectedPanelRef = useRef<HTMLDivElement>(null);
+    const [scrollToPanelToken, setScrollToPanelToken] = useState(0);
+
+    useEffect(() => {
+        if (scrollToPanelToken > 0) {
+            selectedPanelRef.current?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start',
+            });
+        }
+    }, [scrollToPanelToken]);
+
+    const openAreaDetails = (areaId: number): void => {
+        setSelectedAreaId(areaId);
+        setScrollToPanelToken((token) => token + 1);
+    };
 
     const normalizedSearch = search.trim().toLowerCase();
     const filteredAreas = areas.filter(
@@ -72,6 +96,12 @@ function SupplyContent({
         area: Area,
         status: SupplyStatus,
     ): Promise<void> => {
+        // A ref blocks repeat taps before React re-renders the disabled buttons.
+        if (inFlightAreaIds.current.has(area.id)) {
+            return;
+        }
+
+        inFlightAreaIds.current.add(area.id);
         const key = `${area.id}:${status}`;
         setSubmittingKey(key);
         setFeedbackByArea((prev) => {
@@ -102,13 +132,24 @@ function SupplyContent({
             } | null;
 
             if (!response.ok) {
-                const errorMessage =
-                    payload?.errors?.area_id?.[0] ??
-                    payload?.errors?.status?.[0] ??
-                    payload?.message ??
-                    (locale === 'ur'
-                        ? 'رپورٹ محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔'
-                        : 'Could not save report. Please try again.');
+                let errorMessage: string;
+
+                if (response.status === 429) {
+                    errorMessage =
+                        locale === 'ur'
+                            ? 'بہت زیادہ رپورٹس۔ ایک منٹ بعد دوبارہ کوشش کریں۔'
+                            : 'Too many reports. Please try again in a minute.';
+                } else if (payload?.errors?.area_id && locale === 'ur') {
+                    errorMessage = `آپ اس علاقے کی رپورٹ پہلے ہی دے چکے ہیں۔ دوبارہ رپورٹ کرنے کے لیے ${cooldownMinutes} منٹ انتظار کریں۔`;
+                } else if (locale === 'ur') {
+                    errorMessage = 'رپورٹ محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔';
+                } else {
+                    errorMessage =
+                        payload?.errors?.area_id?.[0] ??
+                        payload?.errors?.status?.[0] ??
+                        payload?.message ??
+                        'Could not save report. Please try again.';
+                }
 
                 setFeedbackByArea((prev) => ({
                     ...prev,
@@ -145,6 +186,7 @@ function SupplyContent({
                 },
             }));
         } finally {
+            inFlightAreaIds.current.delete(area.id);
             setSubmittingKey(null);
         }
     };
@@ -162,7 +204,7 @@ function SupplyContent({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleReport(area, 'came')}
-                        className="rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-60"
+                        className="min-h-11 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-60"
                     >
                         {submittingKey === `${area.id}:came`
                             ? '...'
@@ -174,7 +216,7 @@ function SupplyContent({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleReport(area, 'none')}
-                        className="rounded-xl bg-rose-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 active:scale-[0.98] disabled:opacity-60"
+                        className="min-h-11 rounded-xl bg-rose-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 active:scale-[0.98] disabled:opacity-60"
                     >
                         {submittingKey === `${area.id}:none`
                             ? '...'
@@ -185,6 +227,7 @@ function SupplyContent({
                 </div>
                 {feedback && (
                     <p
+                        role={feedback.type === 'error' ? 'alert' : 'status'}
                         className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ${
                             feedback.type === 'success'
                                 ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
@@ -230,7 +273,7 @@ function SupplyContent({
                     <button
                         type="button"
                         onClick={handleToggleDemo}
-                        className="inline-flex shrink-0 items-center gap-2 self-start rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/25 sm:self-auto"
+                        className="inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/25 sm:self-auto"
                     >
                         <span
                             className={`h-2 w-2 rounded-full ${
@@ -306,14 +349,17 @@ function SupplyContent({
 
                 {selectedArea && (
                     <div
+                        ref={selectedPanelRef}
                         data-testid="selected-area-panel"
-                        className="dark:border-paani-800 rounded-2xl border border-paani-200 bg-white p-4 shadow-sm dark:bg-slate-900"
+                        className="scroll-mt-20 dark:border-paani-800 rounded-2xl border border-paani-200 bg-white p-4 shadow-sm dark:bg-slate-900"
                     >
                         <div className="mb-3 flex items-start justify-between gap-3">
                             <div>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                                        {selectedArea.name}
+                                        {locale === 'ur'
+                                            ? selectedArea.name_ur
+                                            : selectedArea.name}
                                     </h3>
                                     <span
                                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${SIGNAL_META[selectedArea.summary.signal].badgeClass}`}
@@ -347,7 +393,7 @@ function SupplyContent({
                             <button
                                 type="button"
                                 onClick={() => setSelectedAreaId(null)}
-                                className="rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                className="min-h-11 shrink-0 rounded-lg px-3 text-xs font-medium text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                             >
                                 {locale === 'ur' ? 'بند کریں' : 'Close'}
                             </button>
@@ -413,9 +459,17 @@ function SupplyContent({
                                         }`}
                                     >
                                         <div className="font-semibold">
-                                            {locale === 'ur'
-                                                ? selectedArea.estimate
-                                                      .display_range_ur
+                                            {locale === 'ur' &&
+                                            selectedArea.estimate
+                                                .window_start_at &&
+                                            selectedArea.estimate.window_end_at
+                                                ? `${formatKarachiRange(
+                                                      selectedArea.estimate
+                                                          .window_start_at,
+                                                      selectedArea.estimate
+                                                          .window_end_at,
+                                                      'ur',
+                                                  )} (پاکستان وقت)`
                                                 : selectedArea.estimate
                                                       .display_range}
                                         </div>
@@ -455,13 +509,10 @@ function SupplyContent({
                                                         <div className="flex items-center gap-2">
                                                             <span className="h-2 w-2 rounded-full bg-emerald-500" />
                                                             <span className="font-medium text-slate-800 dark:text-slate-200">
-                                                                {
-                                                                    event.display_date
-                                                                }{' '}
-                                                                ·{' '}
-                                                                {
-                                                                    event.display_time
-                                                                }
+                                                                {locale ===
+                                                                'ur'
+                                                                    ? `${formatKarachiDate(event.started_at, 'ur')} · ${formatKarachiTime(event.started_at, 'ur')}`
+                                                                    : `${event.display_date} · ${event.display_time}`}
                                                             </span>
                                                         </div>
                                                         <div className="flex items-center gap-1.5">
@@ -541,7 +592,9 @@ function SupplyContent({
                                         <div>
                                             <div className="flex flex-wrap items-center gap-1.5">
                                                 <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                                                    {area.name}
+                                                    {locale === 'ur'
+                                                        ? area.name_ur
+                                                        : area.name}
                                                 </h2>
                                                 {area.summary
                                                     .has_demo_reports && (
@@ -553,10 +606,16 @@ function SupplyContent({
                                                 )}
                                             </div>
                                             <p
-                                                dir="rtl"
+                                                lang={
+                                                    locale === 'ur'
+                                                        ? 'en'
+                                                        : 'ur'
+                                                }
                                                 className="text-sm text-slate-500 dark:text-slate-400"
                                             >
-                                                {area.name_ur}
+                                                {locale === 'ur'
+                                                    ? area.name
+                                                    : area.name_ur}
                                             </p>
                                         </div>
                                         <span
@@ -601,8 +660,8 @@ function SupplyContent({
 
                                 <button
                                     type="button"
-                                    onClick={() => setSelectedAreaId(area.id)}
-                                    className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                                    onClick={() => openAreaDetails(area.id)}
+                                    className="min-h-11 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                                 >
                                     {locale === 'ur'
                                         ? 'متوقع وقت اور 14 دن کی تاریخ دیکھیں'

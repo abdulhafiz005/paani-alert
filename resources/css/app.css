@@ -22,3 +22,13 @@
     z-index: 0;
     font-family: inherit;
 }
+
+/*
+ * Urdu UI text: prefer compact Naskh/Arabic UI faces. With lang="ur", browsers otherwise
+ * default to Nastaliq, whose tall glyphs overlap adjacent lines in this dense mobile layout.
+ */
+:lang(ur) {
+    font-family:
+        'Instrument Sans', 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Geeza Pro',
+        'Segoe UI', Tahoma, ui-sans-serif, system-ui, sans-serif;
+}

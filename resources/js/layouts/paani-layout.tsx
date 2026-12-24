@@ -43,6 +43,11 @@ export default function PaaniLayout({ children, activeTab }: PaaniLayoutProps) {
         }
     }, []);
 
+    useEffect(() => {
+        document.documentElement.lang = locale === 'ur' ? 'ur' : 'en';
+        document.documentElement.dir = locale === 'ur' ? 'rtl' : 'ltr';
+    }, [locale]);
+
     const setLocale = (next: Locale): void => {
         setLocaleState(next);
         window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
@@ -113,6 +118,8 @@ export default function PaaniLayout({ children, activeTab }: PaaniLayoutProps) {
     return (
         <LocaleContext.Provider value={{ locale, setLocale }}>
             <div
+                dir={locale === 'ur' ? 'rtl' : 'ltr'}
+                lang={locale === 'ur' ? 'ur' : 'en'}
                 className="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
                 data-url={url}
             >
@@ -169,6 +176,7 @@ export default function PaaniLayout({ children, activeTab }: PaaniLayoutProps) {
                         </nav>
 
                         <div
+                            dir="ltr"
                             className="flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
                             role="group"
                             aria-label="Language toggle"
@@ -176,7 +184,8 @@ export default function PaaniLayout({ children, activeTab }: PaaniLayoutProps) {
                             <button
                                 type="button"
                                 onClick={() => setLocale('en')}
-                                className={`rounded-md px-2.5 py-1 transition ${
+                                aria-pressed={locale === 'en'}
+                                className={`min-h-10 min-w-11 rounded-md px-3 transition ${
                                     locale === 'en'
                                         ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
                                         : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
@@ -187,7 +196,9 @@ export default function PaaniLayout({ children, activeTab }: PaaniLayoutProps) {
                             <button
                                 type="button"
                                 onClick={() => setLocale('ur')}
-                                className={`rounded-md px-2.5 py-1 transition ${
+                                aria-pressed={locale === 'ur'}
+                                lang="ur"
+                                className={`min-h-10 min-w-11 rounded-md px-3 transition ${
                                     locale === 'ur'
                                         ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
                                         : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
@@ -201,6 +212,15 @@ export default function PaaniLayout({ children, activeTab }: PaaniLayoutProps) {
 
                 <main className="mx-auto max-w-6xl px-4 pt-5 pb-28 lg:pb-12">
                     {children}
+
+                    <footer
+                        data-testid="data-disclaimer"
+                        className="mt-8 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs leading-relaxed text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400"
+                    >
+                        {locale === 'ur'
+                            ? 'پانی کی صورتحال اور لیکج کی معلومات شہریوں کی رپورٹس سے بنتی ہیں اور غلط بھی ہو سکتی ہیں۔ اگلی فراہمی کا وقت پچھلی رپورٹس سے لگایا گیا اندازہ ہے، واٹر بورڈ کا سرکاری شیڈول نہیں۔'
+                            : 'Water statuses and leak tickets come from resident reports and may be wrong. Next-supply times are estimates from past reports, not an official water utility schedule.'}
+                    </footer>
                 </main>
 
                 <nav

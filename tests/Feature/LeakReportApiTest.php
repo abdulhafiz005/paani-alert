@@ -266,3 +266,23 @@ test('stores an HMAC hash of the reporter IP on leak reports and never returns i
         ->and($report->ip_hash)->not->toContain('203.0.113.77')
         ->and($response->getContent())->not->toContain($report->ip_hash);
 });
+
+test('explains size limits when a photo is too large for the app or for PHP', function () {
+    Storage::fake('public');
+
+    $tooLargeForApp = UploadedFile::fake()->image('huge.jpg')->size(6000);
+
+    $this->postJson(route('api.leak-reports.store'), ['photo' => $tooLargeForApp, 'lat' => 24.8607, 'lng' => 67.0104])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.photo.0', 'The photo must be 5 MB or smaller.');
+
+    $path = tempnam(sys_get_temp_dir(), 'paani_ini_size_');
+    file_put_contents($path, 'partial');
+    $rejectedByPhp = new UploadedFile($path, 'huge.jpg', 'image/jpeg', UPLOAD_ERR_INI_SIZE, true);
+
+    $this->postJson(route('api.leak-reports.store'), ['photo' => $rejectedByPhp, 'lat' => 24.8607, 'lng' => 67.0104])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.photo.0', 'The photo could not be uploaded. It may be too large; please choose a photo under 5 MB.');
+
+    $this->assertDatabaseCount('leak_reports', 0);
+});

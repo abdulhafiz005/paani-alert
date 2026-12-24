@@ -1,9 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { store as leakReportsStore } from '@/actions/App/Http/Controllers/Api/LeakReportController';
 import LocationPickerMap from '@/components/location-picker-map';
 import PaaniLayout, { useLocale } from '@/layouts/paani-layout';
 import { getCsrfToken, getDeviceId } from '@/lib/device';
+import { MAX_LEAK_PHOTO_BYTES, prepareLeakPhoto } from '@/lib/photo';
 import { show as leaksShow } from '@/routes/leaks';
 import type { LeakSubmissionResponse } from '@/types/paani';
 
@@ -28,6 +29,8 @@ function LeakReportContent({
     const [locating, setLocating] = useState(false);
     const [locationHint, setLocationHint] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    const submittingRef = useRef(false);
+    const [preparingPhoto, setPreparingPhoto] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [submitted, setSubmitted] = useState<
         LeakSubmissionResponse['data'] | null
@@ -69,20 +72,97 @@ function LeakReportContent({
                         : 'Location updated from GPS.',
                 );
             },
-            () => {
+            (error) => {
                 setLocating(false);
                 setLocationHint(
-                    locale === 'ur'
-                        ? 'لوکیشن نہیں مل سکی۔ نقشے پر ٹیپ کر کے جگہ منتخب کریں۔'
-                        : 'Could not read GPS. Tap the map to place the pin manually.',
+                    error.code === error.PERMISSION_DENIED
+                        ? locale === 'ur'
+                            ? 'لوکیشن کی اجازت نہیں ملی۔ نقشے پر ٹیپ کر کے جگہ منتخب کریں۔'
+                            : 'Location permission was denied. Tap the map to place the pin instead.'
+                        : locale === 'ur'
+                          ? 'لوکیشن نہیں مل سکی۔ نقشے پر ٹیپ کر کے جگہ منتخب کریں۔'
+                          : 'Could not read GPS. Tap the map to place the pin manually.',
                 );
             },
             { enableHighAccuracy: true, timeout: 10000 },
         );
     };
 
+    const handlePhotoChange = async (file: File | null): Promise<void> => {
+        setErrorMessage(null);
+
+        if (!file) {
+            setPhoto(null);
+            return;
+        }
+
+        setPreparingPhoto(true);
+
+        try {
+            const prepared = await prepareLeakPhoto(file);
+
+            if (prepared.size > MAX_LEAK_PHOTO_BYTES) {
+                setPhoto(null);
+                setErrorMessage(
+                    locale === 'ur'
+                        ? 'تصویر 5 MB سے بڑی ہے۔ کم ریزولوشن والی تصویر منتخب کریں۔'
+                        : 'This photo is larger than 5 MB. Please choose a smaller photo.',
+                );
+                return;
+            }
+
+            setPhoto(prepared);
+        } finally {
+            setPreparingPhoto(false);
+        }
+    };
+
+    const localizedServerError = (
+        status: number,
+        errors: Record<string, string[]> | undefined,
+        message: string | undefined,
+    ): string => {
+        if (status === 413) {
+            return locale === 'ur'
+                ? 'تصویر بہت بڑی ہے۔ کم ریزولوشن والی تصویر منتخب کریں۔'
+                : 'This photo is too large to upload. Please choose a smaller photo.';
+        }
+
+        if (status === 429) {
+            return locale === 'ur'
+                ? 'بہت زیادہ رپورٹس۔ ایک منٹ بعد دوبارہ کوشش کریں۔'
+                : 'Too many reports. Please try again in a minute.';
+        }
+
+        if (locale === 'en') {
+            const firstError = errors ? Object.values(errors)[0]?.[0] : undefined;
+
+            return firstError ?? message ?? 'Failed to submit leak report.';
+        }
+
+        if (errors?.photo) {
+            return 'تصویر قبول نہیں ہوئی۔ 5 MB تک کی JPG، PNG یا WebP تصویر منتخب کریں۔';
+        }
+
+        if (errors?.lat || errors?.lng) {
+            return 'مقام کراچی کے اندر ہونا چاہیے۔';
+        }
+
+        if (errors?.note) {
+            return 'نوٹ 500 حروف سے زیادہ نہیں ہو سکتا۔';
+        }
+
+        return 'رپورٹ جمع نہیں ہو سکی۔';
+    };
+
     const handleSubmit = async (event: FormEvent): Promise<void> => {
         event.preventDefault();
+
+        // A ref blocks repeat taps before React re-renders the disabled button.
+        if (submittingRef.current || preparingPhoto) {
+            return;
+        }
+
         setErrorMessage(null);
 
         if (!photo) {
@@ -94,6 +174,7 @@ function LeakReportContent({
             return;
         }
 
+        submittingRef.current = true;
         setSubmitting(true);
 
         try {
@@ -127,20 +208,17 @@ function LeakReportContent({
             if (!response.ok) {
                 const validationErrors =
                     payload && 'errors' in payload ? payload.errors : undefined;
-                const firstError = validationErrors
-                    ? Object.values(validationErrors)[0]?.[0]
-                    : undefined;
                 const fallbackMessage =
                     payload && 'message' in payload
                         ? payload.message
                         : undefined;
 
                 setErrorMessage(
-                    firstError ??
-                        fallbackMessage ??
-                        (locale === 'ur'
-                            ? 'رپورٹ جمع نہیں ہو سکی۔'
-                            : 'Failed to submit leak report.'),
+                    localizedServerError(
+                        response.status,
+                        validationErrors,
+                        fallbackMessage,
+                    ),
                 );
                 return;
             }
@@ -157,6 +235,7 @@ function LeakReportContent({
                     : 'Network error. Please check your connection.',
             );
         } finally {
+            submittingRef.current = false;
             setSubmitting(false);
         }
     };
@@ -233,26 +312,59 @@ function LeakReportContent({
                 className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
             >
                 <div className="space-y-2">
-                    <label
-                        htmlFor="leak-photo"
-                        className="block text-sm font-semibold text-slate-900 dark:text-white"
-                    >
+                    <span className="block text-sm font-semibold text-slate-900 dark:text-white">
                         {locale === 'ur' ? 'لیکج کی تصویر *' : 'Leak photo *'}
-                    </label>
+                    </span>
                     <input
                         id="leak-photo"
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
                         capture="environment"
                         onChange={(event) =>
-                            setPhoto(event.target.files?.[0] ?? null)
+                            void handlePhotoChange(
+                                event.target.files?.[0] ?? null,
+                            )
                         }
-                        className="block w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 file:mr-3 file:border-0 file:bg-paani-600 file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-white hover:file:bg-paani-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        className="peer sr-only"
                     />
+                    <label
+                        htmlFor="leak-photo"
+                        className="flex min-h-12 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 peer-focus-visible:ring-2 peer-focus-visible:ring-paani-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                        <span className="flex min-h-12 shrink-0 items-center bg-paani-600 px-4 font-semibold text-white">
+                            {photo
+                                ? locale === 'ur'
+                                    ? 'تصویر بدلیں'
+                                    : 'Change photo'
+                                : locale === 'ur'
+                                  ? 'تصویر لیں یا منتخب کریں'
+                                  : 'Take or choose photo'}
+                        </span>
+                        <span className="truncate pe-3">
+                            {preparingPhoto
+                                ? locale === 'ur'
+                                    ? 'تصویر تیار ہو رہی ہے...'
+                                    : 'Preparing photo...'
+                                : photo
+                                  ? `${photo.name} · ${(photo.size / (1024 * 1024)).toFixed(1)} MB`
+                                  : locale === 'ur'
+                                    ? 'کوئی تصویر منتخب نہیں'
+                                    : 'No photo selected'}
+                        </span>
+                    </label>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {locale === 'ur'
+                            ? 'JPG، PNG یا WebP۔ بڑی تصاویر بھیجنے سے پہلے خود چھوٹی کر دی جاتی ہیں (زیادہ سے زیادہ 5 MB)۔'
+                            : 'JPG, PNG or WebP. Large photos are shrunk before upload (5 MB max).'}
+                    </p>
                     {previewUrl && (
                         <img
                             src={previewUrl}
-                            alt="Selected leak preview"
+                            alt={
+                                locale === 'ur'
+                                    ? 'منتخب کردہ لیکج کی تصویر'
+                                    : 'Selected leak preview'
+                            }
                             className="mt-2 h-52 w-full rounded-xl object-cover"
                         />
                     )}
@@ -269,7 +381,7 @@ function LeakReportContent({
                             type="button"
                             disabled={locating}
                             onClick={handleLocate}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-paani-50 px-3 py-1.5 text-xs font-semibold text-paani-700 transition hover:bg-paani-100 disabled:opacity-60 dark:bg-paani-900/50 dark:text-paani-100"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-paani-50 px-3 py-1.5 text-xs font-semibold text-paani-700 transition hover:bg-paani-100 disabled:opacity-60 dark:bg-paani-900/50 dark:text-paani-100"
                         >
                             {locating
                                 ? locale === 'ur'
@@ -292,10 +404,10 @@ function LeakReportContent({
                     />
 
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                        <span>
+                        <span dir="ltr">
                             {lat.toFixed(5)}, {lng.toFixed(5)}
                         </span>
-                        <span>
+                        <span role="status">
                             {locationHint ??
                                 (locale === 'ur'
                                     ? 'پن تبدیل کرنے کے لیے نقشے پر ٹیپ کریں'
@@ -329,15 +441,18 @@ function LeakReportContent({
                 </div>
 
                 {errorMessage && (
-                    <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+                    <p
+                        role="alert"
+                        className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
+                    >
                         {errorMessage}
                     </p>
                 )}
 
                 <button
                     type="submit"
-                    disabled={submitting}
-                    className="w-full rounded-xl bg-paani-600 px-4 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-paani-700 active:scale-[0.99] disabled:opacity-60"
+                    disabled={submitting || preparingPhoto}
+                    className="min-h-12 w-full rounded-xl bg-paani-600 px-4 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-paani-700 active:scale-[0.99] disabled:opacity-60"
                 >
                     {submitting
                         ? locale === 'ur'

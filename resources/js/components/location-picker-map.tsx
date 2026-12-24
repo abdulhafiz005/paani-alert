@@ -62,7 +62,10 @@ export default function LocationPickerMap({
     }
 
     return (
-        <div className="h-[260px] overflow-hidden rounded-2xl border border-slate-200 shadow-xs dark:border-slate-800">
+        <div
+            dir="ltr"
+            className="isolate h-[260px] overflow-hidden rounded-2xl border border-slate-200 shadow-xs dark:border-slate-800"
+        >
             <MapContainer
                 center={[lat, lng]}
                 zoom={14}

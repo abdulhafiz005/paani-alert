@@ -138,3 +138,47 @@ export const LEAK_STATUS_META: Record<
         markerColor: '#059669',
     },
 };
+
+const KARACHI_TIMEZONE = 'Asia/Karachi';
+
+/**
+ * Format an ISO timestamp as a Karachi-local date (e.g. "Thu 24 Dec" / "جمعرات، 24 دسمبر").
+ */
+export function formatKarachiDate(isoString: string, locale: Locale): string {
+    return new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK' : 'en-GB', {
+        timeZone: KARACHI_TIMEZONE,
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+    }).format(new Date(isoString));
+}
+
+/**
+ * Format an ISO timestamp as a Karachi-local clock time (e.g. "7:09 PM").
+ */
+export function formatKarachiTime(isoString: string, locale: Locale): string {
+    return new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK' : 'en-US', {
+        timeZone: KARACHI_TIMEZONE,
+        hour: 'numeric',
+        minute: '2-digit',
+    }).format(new Date(isoString));
+}
+
+/**
+ * Format a Karachi-local time window, showing the date once when both ends share a day.
+ */
+export function formatKarachiRange(
+    startIso: string,
+    endIso: string,
+    locale: Locale,
+): string {
+    const sameDay =
+        formatKarachiDate(startIso, locale) ===
+        formatKarachiDate(endIso, locale);
+    const start = `${formatKarachiDate(startIso, locale)}، ${formatKarachiTime(startIso, locale)}`;
+    const end = sameDay
+        ? formatKarachiTime(endIso, locale)
+        : `${formatKarachiDate(endIso, locale)}، ${formatKarachiTime(endIso, locale)}`;
+
+    return `${start} – ${end}`;
+}
