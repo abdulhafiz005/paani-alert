@@ -44,8 +44,7 @@ function LeakShowContent({ ticket }: LeakShowProps) {
                         <span dir="ltr">
                             {ticket.lat.toFixed(5)}, {ticket.lng.toFixed(5)}
                         </span>{' '}
-                        ·{' '}
-                        {formatRelativeTime(ticket.first_seen_at, locale)}
+                        · {formatRelativeTime(ticket.first_seen_at, locale)}
                     </p>
                 </div>
 

@@ -11,7 +11,12 @@ interface LeakPhotoProps {
 /**
  * Leak report photo that falls back to a labelled placeholder when the file is missing.
  */
-export default function LeakPhoto({ src, alt, locale, className }: LeakPhotoProps) {
+export default function LeakPhoto({
+    src,
+    alt,
+    locale,
+    className,
+}: LeakPhotoProps) {
     const [failed, setFailed] = useState(false);
 
     if (failed) {

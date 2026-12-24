@@ -135,7 +135,9 @@ function LeakReportContent({
         }
 
         if (locale === 'en') {
-            const firstError = errors ? Object.values(errors)[0]?.[0] : undefined;
+            const firstError = errors
+                ? Object.values(errors)[0]?.[0]
+                : undefined;
 
             return firstError ?? message ?? 'Failed to submit leak report.';
         }

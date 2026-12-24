@@ -119,9 +119,7 @@ export default function AdminLeaks({
     recentlyResolved,
     weights,
 }: AdminLeaksProps) {
-    const [pendingTicketId, setPendingTicketId] = useState<number | null>(
-        null,
-    );
+    const [pendingTicketId, setPendingTicketId] = useState<number | null>(null);
 
     const changeStatus = (
         ticket: AdminLeakTicket,
@@ -273,10 +271,7 @@ export default function AdminLeaks({
                         </ol>
                     </section>
 
-                    <section
-                        className="lg:col-span-2"
-                        aria-label="Ticket map"
-                    >
+                    <section className="lg:col-span-2" aria-label="Ticket map">
                         <div className="lg:sticky lg:top-20">
                             <LeakMap
                                 tickets={tickets}
@@ -288,7 +283,10 @@ export default function AdminLeaks({
                 </div>
 
                 {recentlyResolved.length > 0 && (
-                    <section className="space-y-3" aria-label="Recently resolved">
+                    <section
+                        className="space-y-3"
+                        aria-label="Recently resolved"
+                    >
                         <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                             Recently resolved
                         </h2>

@@ -4,13 +4,13 @@ One EC2 instance, no load balancer. Nginx terminates HTTPS (Let's Encrypt) and p
 
 Run the blocks in order as the default `ubuntu` user, which owns the code and `.env`. Commands that write runtime files (`storage`, `bootstrap/cache`, the database) run as `www-data` with `sudo -u www-data`, so PHP-FPM can always write to them.
 
-| | |
-|---|---|
-| App directory | `/var/www/paani-alert` |
-| Database | `/var/www/paani-alert/database/database.sqlite` |
-| PHP | 8.3 (`composer.lock` requires `^8.3`; Ubuntu 24.04 ships 8.3) |
-| Node.js | 24 LTS (the build tool needs `^22.18` or `^24.11`) |
-| Upload limit | 10 MB in Nginx and PHP (the app itself accepts leak photos up to 5 MB) |
+|               |                                                                        |
+| ------------- | ---------------------------------------------------------------------- |
+| App directory | `/var/www/paani-alert`                                                 |
+| Database      | `/var/www/paani-alert/database/database.sqlite`                        |
+| PHP           | 8.3 (`composer.lock` requires `^8.3`; Ubuntu 24.04 ships 8.3)          |
+| Node.js       | 24 LTS (the build tool needs `^22.18` or `^24.11`)                     |
+| Upload limit  | 10 MB in Nginx and PHP (the app itself accepts leak photos up to 5 MB) |
 
 ## 0. Before you start
 

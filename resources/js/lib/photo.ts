@@ -35,10 +35,7 @@ export async function prepareLeakPhoto(file: File): Promise<File> {
 
     const longestEdge = Math.max(bitmap.width, bitmap.height);
 
-    if (
-        longestEdge <= MAX_EDGE_PX &&
-        file.size <= RESIZE_THRESHOLD_BYTES
-    ) {
+    if (longestEdge <= MAX_EDGE_PX && file.size <= RESIZE_THRESHOLD_BYTES) {
         bitmap.close();
 
         return file;

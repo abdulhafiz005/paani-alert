@@ -360,7 +360,7 @@ function SupplyContent({
                     <div
                         ref={selectedPanelRef}
                         data-testid="selected-area-panel"
-                        className="scroll-mt-20 dark:border-paani-800 rounded-2xl border border-paani-200 bg-white p-4 shadow-sm dark:bg-slate-900"
+                        className="dark:border-paani-800 scroll-mt-20 rounded-2xl border border-paani-200 bg-white p-4 shadow-sm dark:bg-slate-900"
                     >
                         <div className="mb-3 flex items-start justify-between gap-3">
                             <div>
@@ -410,7 +410,7 @@ function SupplyContent({
                         {renderReportButtons(selectedArea)}
                         <Link
                             href={tankerArea.url(selectedArea.id)}
-                            className="flex min-h-11 items-center justify-center rounded-lg border border-paani-200 px-3 text-sm font-semibold text-paani-700 hover:bg-paani-50 dark:border-paani-800 dark:text-paani-200 dark:hover:bg-paani-900/40"
+                            className="dark:border-paani-800 flex min-h-11 items-center justify-center rounded-lg border border-paani-200 px-3 text-sm font-semibold text-paani-700 hover:bg-paani-50 dark:text-paani-200 dark:hover:bg-paani-900/40"
                         >
                             {locale === 'ur'
                                 ? 'سانجھا ٹینکر گروپ دیکھیں یا شروع کریں'
@@ -438,18 +438,20 @@ function SupplyContent({
                                             </span>
                                         )}
                                         {!selectedArea.estimate.is_overdue &&
-                                            selectedArea.estimate.confidence && (
-                                            <span
-                                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${CONFIDENCE_META[selectedArea.estimate.confidence].badgeClass}`}
-                                            >
-                                                {
-                                                    CONFIDENCE_META[
-                                                        selectedArea.estimate
-                                                            .confidence
-                                                    ].label[locale]
-                                                }
-                                            </span>
-                                        )}
+                                            selectedArea.estimate
+                                                .confidence && (
+                                                <span
+                                                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${CONFIDENCE_META[selectedArea.estimate.confidence].badgeClass}`}
+                                                >
+                                                    {
+                                                        CONFIDENCE_META[
+                                                            selectedArea
+                                                                .estimate
+                                                                .confidence
+                                                        ].label[locale]
+                                                    }
+                                                </span>
+                                            )}
                                         {selectedArea.estimate.is_overdue && (
                                             <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800 dark:bg-rose-950/70 dark:text-rose-200">
                                                 {locale === 'ur'
@@ -526,8 +528,7 @@ function SupplyContent({
                                                         <div className="flex items-center gap-2">
                                                             <span className="h-2 w-2 rounded-full bg-emerald-500" />
                                                             <span className="font-medium text-slate-800 dark:text-slate-200">
-                                                                {locale ===
-                                                                'ur'
+                                                                {locale === 'ur'
                                                                     ? `${formatKarachiDate(event.started_at, 'ur')} · ${formatKarachiTime(event.started_at, 'ur')}`
                                                                     : `${event.display_date} · ${event.display_time}`}
                                                             </span>
@@ -687,7 +688,7 @@ function SupplyContent({
 
                                 <Link
                                     href={tankerArea.url(area.id)}
-                                    className="flex min-h-11 w-full items-center justify-center rounded-lg border border-paani-200 px-3 py-1.5 text-xs font-semibold text-paani-700 transition hover:bg-paani-50 dark:border-paani-800 dark:text-paani-200 dark:hover:bg-paani-900/40"
+                                    className="dark:border-paani-800 flex min-h-11 w-full items-center justify-center rounded-lg border border-paani-200 px-3 py-1.5 text-xs font-semibold text-paani-700 transition hover:bg-paani-50 dark:text-paani-200 dark:hover:bg-paani-900/40"
                                 >
                                     {locale === 'ur'
                                         ? 'سانجھا ٹینکر: پڑوسیوں کے ساتھ ٹینکر منگوائیں'
